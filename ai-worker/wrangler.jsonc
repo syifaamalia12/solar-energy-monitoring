@@ -1,0 +1,25 @@
+{
+  "name": "solar-ai-prediction",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-30",
+  "workers_dev": false,
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "solar-energy-monitoring",
+      "database_id": "44e64c10-8efd-4036-8bc9-fb1bb33577ec"
+    }
+  ],
+
+  "triggers": {
+    "crons": [
+      "10 17 * * *",
+      "40 17 * * *"
+    ]
+  },
+
+  "observability": {
+    "enabled": true
+  }
+}
