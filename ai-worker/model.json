@@ -1,0 +1,19 @@
+
+{
+  "model_name": "Multiple Linear Regression",
+  "features": [
+    "lag_1",
+    "avg_7",
+    "day_of_week",
+    "month"
+  ],
+  "intercept": 0.1351625498912535,
+  "coefficients": [
+    0.07400343008238827,
+    0.019020437771688783,
+    -0.0006443513749784351,
+    0.0
+  ],
+  "training_samples": 14,
+  "training_date": "2026-11-29"
+}
