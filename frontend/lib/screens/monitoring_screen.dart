@@ -126,6 +126,38 @@ class _MonitoringScreenState extends State<MonitoringScreen>
     return '${two(time.hour)}:${two(time.minute)}';
   }
 
+  String _readingAge(DateTime timestamp) {
+    final age = DateTime.now().toUtc().difference(timestamp.toUtc());
+
+    if (age.isNegative) {
+      return 'Waktu pembacaan mendahului waktu perangkat';
+    }
+
+    if (age.inMinutes == 0) {
+      return 'Pembacaan terakhir baru saja';
+    }
+
+    if (age.inHours == 0) {
+      return 'Pembacaan terakhir ${age.inMinutes} menit lalu';
+    }
+
+    if (age.inDays == 0) {
+      final hours = age.inHours;
+      final minutes = age.inMinutes % 60;
+      final duration = minutes == 0
+          ? '$hours jam'
+          : '$hours jam $minutes menit';
+
+      return 'Pembacaan terakhir $duration lalu';
+    }
+
+    final days = age.inDays;
+    final hours = age.inHours % 24;
+    final duration = hours == 0 ? '$days hari' : '$days hari $hours jam';
+
+    return 'Pembacaan terakhir $duration lalu';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -226,12 +258,13 @@ class _MonitoringScreenState extends State<MonitoringScreen>
             ),
           ),
           const SizedBox(height: 4),
+          Text(_readingAge(timestamp), style: const TextStyle(fontSize: 11)),
+          const SizedBox(height: 3),
           Text(_timeWib(timestamp), style: const TextStyle(fontSize: 11)),
           if (stale) ...[
             const SizedBox(height: 4),
             const Text(
-              'Pembacaan sudah lebih dari 3 menit; '
-              'ini belum memastikan perangkat offline.',
+              'Menampilkan pembacaan terakhir yang tersedia.',
               style: TextStyle(color: Color(0xFF75839A), fontSize: 11),
             ),
           ],

@@ -37,6 +37,10 @@ class _DashboardScreenState extends State<DashboardScreen>
   Timer? _timer;
   bool _isFetching = false;
 
+  DashboardData? _lastData;
+  DeviceConnectionStatus? _connectionStatus;
+  bool _statusUnavailable = false;
+
   DateTime _now() => widget.now?.call() ?? DateTime.now();
 
   @override
@@ -60,13 +64,100 @@ class _DashboardScreenState extends State<DashboardScreen>
   Future<DashboardData?> _fetch() {
     _isFetching = true;
 
-    final future = Future<DashboardData?>.sync(() => _service.fetchDashboard())
-        .whenComplete(() {
+    final future =
+        Future<DashboardData?>.sync(() async {
+          final results = await Future.wait<dynamic>([
+            _service.fetchDashboard(),
+            _refreshDeviceStatus(),
+          ]);
+          final data = results[0] as DashboardData?;
+          _lastData = data;
+          return data;
+        }).whenComplete(() {
           _isFetching = false;
         });
 
     future.ignore();
     return future;
+  }
+
+  Future<void> _refreshDeviceStatus() async {
+    final service = _service;
+    if (service is! DeviceStatusService) return;
+    try {
+      _connectionStatus = await (service as DeviceStatusService)
+          .fetchDeviceStatus();
+      _statusUnavailable = false;
+    } catch (_) {
+      // Kegagalan API tidak membuktikan perangkat offline.
+      // Status offline terakhir tetap dipertahankan sampai ada konfirmasi online.
+      _statusUnavailable = true;
+    }
+  }
+
+  Widget _connectionNotice() {
+    final status = _connectionStatus;
+    final lastSeen = status?.lastSeen;
+    final offline = status != null && !status.isOnline;
+    if (!offline && !_statusUnavailable) return const SizedBox.shrink();
+    final color = offline ? const Color(0xFFB42318) : const Color(0xFF996000);
+    return Container(
+      key: ValueKey(
+        offline ? 'device-offline-banner' : 'device-status-unknown',
+      ),
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: offline ? const Color(0xFFFFE9E7) : const Color(0xFFFFF7DD),
+        border: Border.all(color: color),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.warning_amber_rounded, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  offline
+                      ? 'Pengiriman data perangkat terhenti'
+                      : 'Status perangkat belum dapat diperiksa',
+                  style: TextStyle(color: color, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  offline
+                      ? 'Server belum menerima kiriman data yang berhasil disimpan dalam 3 menit terakhir. '
+                            'Periksa koneksi internet dan sumber daya perangkat. '
+                            'Peringatan hilang setelah backend mengonfirmasi status online.'
+                      : 'Periksa koneksi internet HP atau komputer, lalu coba muat ulang. '
+                            'Kondisi perangkat belum dapat dipastikan.',
+                  style: TextStyle(color: color, fontSize: 12),
+                ),
+                if (offline && lastSeen != null) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    'Kiriman terakhir diterima server: ${_formatWib(lastSeen)}',
+                    style: TextStyle(color: color, fontSize: 11),
+                  ),
+                ],
+                if (offline && _statusUnavailable) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    'Pemeriksaan status terbaru gagal. Menampilkan status offline terakhir.',
+                    style: TextStyle(color: color, fontSize: 11),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _startTimer() {
@@ -121,23 +212,61 @@ class _DashboardScreenState extends State<DashboardScreen>
         const Duration(minutes: 3);
   }
 
+  String _readingAge(DateTime timestamp) {
+    final age = _now().toUtc().difference(timestamp.toUtc());
+
+    if (age.isNegative) {
+      return 'Waktu pembacaan mendahului waktu perangkat';
+    }
+
+    if (age.inMinutes == 0) {
+      return 'Pembacaan terakhir baru saja';
+    }
+
+    if (age.inHours == 0) {
+      return 'Pembacaan terakhir ${age.inMinutes} menit lalu';
+    }
+
+    if (age.inDays == 0) {
+      final hours = age.inHours;
+      final minutes = age.inMinutes % 60;
+      final duration = minutes == 0
+          ? '$hours jam'
+          : '$hours jam $minutes menit';
+
+      return 'Pembacaan terakhir $duration lalu';
+    }
+
+    final days = age.inDays;
+    final hours = age.inHours % 24;
+    final duration = hours == 0 ? '$days hari' : '$days hari $hours jam';
+
+    return 'Pembacaan terakhir $duration lalu';
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<DashboardData?>(
       future: _future,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
+          if (_lastData != null) return _buildData(context, _lastData!);
           return const AppLoading();
         }
 
         if (snapshot.hasError) {
           final error = snapshot.error;
 
-          return AppErrorState(
-            message: error is DashboardApiException
-                ? error.message
-                : 'Data monitoring gagal dimuat. Silakan coba lagi.',
-            onRetry: _reload,
+          return Column(
+            children: [
+              _connectionNotice(),
+              AppErrorState(
+                message: error is DashboardApiException
+                    ? error.message
+                    : 'Data monitoring gagal dimuat. Silakan coba lagi.',
+                onRetry: _reload,
+              ),
+            ],
           );
         }
 
@@ -146,6 +275,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         if (data == null) {
           return Column(
             children: [
+              _connectionNotice(),
               const AppEmptyState(message: 'Data monitoring belum tersedia.'),
               OutlinedButton.icon(
                 onPressed: _reload,
@@ -237,7 +367,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       Text(
                         data.isTestData
                             ? 'Waktu pembacaan contoh'
-                            : 'Waktu pembacaan terakhir',
+                            : _readingAge(data.readingTimestamp),
                         style: const TextStyle(
                           color: Color(0xFF75839A),
                           fontSize: 11,
@@ -255,6 +385,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             ),
           ),
         ),
+        _connectionNotice(),
         const SizedBox(height: 12),
         Container(
           width: double.infinity,
@@ -386,7 +517,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         if (stale) ...[
           const SizedBox(height: 12),
           const Text(
-            'Pembacaan terakhir sudah lebih dari 3 menit. '
+            'Menampilkan pembacaan terakhir yang tersedia. '
             'Kondisi ini belum memastikan perangkat offline.',
             style: TextStyle(color: Color(0xFF79643A), fontSize: 11),
           ),
