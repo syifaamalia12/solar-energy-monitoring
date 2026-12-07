@@ -339,7 +339,8 @@ const api = {
 };
 
 const ALLOWED_WEB_ORIGINS = new Set([
-  "https://preview-solar-monitoring.pages.dev"
+  "https://preview-solar-monitoring.pages.dev",
+  "http://localhost:3000"
 ]);
 
 function withCors(response, origin) {
