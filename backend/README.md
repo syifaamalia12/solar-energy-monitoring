@@ -50,12 +50,15 @@ Jika belum diatur, default adalah `["solar-001"]`. Array kosong menolak seluruh 
 
 Daftar tersebut membatasi GET monitoring dan GET prediksi. Daftar ini tidak membuat perangkat baru dan tidak menggantikan autentikasi API IoT/AI. Konfigurasi `FIREBASE_*`, Firebase ID Token, dan Firebase SDK tidak digunakan lagi. Variabel Firebase pada `.dev.vars` lokal sudah dilepas; secret remote lama belum dihapus.
 
-## Tiga belas endpoint aktif
+## Enam belas endpoint aktif
 
 Path relatif terhadap URL Worker. Endpoint terlindungi memakai header `x-api-key`.
 
 | Metode | Path | Akses | Query |
 |---|---|---|---|
+| GET | `/api/v1/notifications/public-key` | Publik | VAPID public key |
+| POST | `/api/v1/notifications/subscribe` | Origin frontend yang diizinkan | Subscription JSON |
+| POST | `/api/v1/notifications/unsubscribe` | Origin frontend yang diizinkan | Subscription JSON |
 | GET | `/health` | Publik | — |
 | GET | `/api/v1/devices/{device_id}/status` | Perangkat publik | ID pada path |
 | POST | `/api/v1/monitoring` | `IOT_API_KEY` | — |
@@ -318,7 +321,7 @@ export/validasi/import terpisah sebelum pergantian produksi.
 npm test
 ```
 
-Hasil terakhir: **40 berhasil, 0 gagal**. Adapter binding D1 menjalankan SQL dan migrasi sebenarnya pada SQLite in-memory melalui `node:sqlite` (Node.js 24); seluruh akses jaringan diblokir. Cakupan mencakup 13 endpoint, beberapa perangkat, batas tanggal WIB, daftar izin, isolasi data, API key IoT/AI, validasi, duplikasi, foreign key, serta route yang dihapus. Tidak membaca `.dev.vars` atau mengakses produksi.
+Hasil terakhir: **56 berhasil, 0 gagal**. Adapter binding D1 menjalankan SQL dan migrasi sebenarnya pada SQLite in-memory melalui `node:sqlite` (Node.js 24); seluruh akses jaringan diblokir. Cakupan mencakup 16 endpoint, beberapa perangkat, batas tanggal WIB, daftar izin, isolasi data, API key IoT/AI, validasi, duplikasi, foreign key, serta route yang dihapus. Tidak membaca `.dev.vars` atau mengakses produksi.
 
 Build lokal:
 
@@ -375,3 +378,186 @@ npm run deploy
 Dokumentasi: [D1 bindings](https://developers.cloudflare.com/d1/worker-api/prepared-statements/),
 [migrasi](https://developers.cloudflare.com/d1/reference/migrations/),
 [pembuatan database](https://developers.cloudflare.com/d1/get-started/).
+
+## APP-006 — Web Push Online/Offline
+
+Cron `* * * * *` pada Worker `solar-cloudflare-api` memeriksa **solar-001** setiap
+menit. Cron memakai helper `deviceStatus()` yang sama dengan endpoint status:
+`received_at` kurang dari 180 detik berarti online; 180 detik atau lebih berarti
+offline. Tidak ada inferensi dari timestamp ESP8266 dan tidak ada perubahan firmware.
+
+Status pertama hanya disimpan sebagai baseline. Notifikasi baru diantrekan ketika
+status berubah; status tetap tidak membuat event tambahan. Pendeteksian terjadi
+pada tick Cron berikutnya, bukan tepat pada detik perangkat offline. Perubahan yang
+terjadi sepenuhnya di antara dua tick tidak dapat diamati.
+
+### Kontrak frontend
+
+1. `GET /api/v1/notifications/public-key` mengembalikan:
+
+```json
+{"public_key":"<VAPID-public-key-base64url>"}
+```
+
+2. Setelah mendapat izin notifikasi dan membuat PushSubscription menggunakan key
+   tersebut, kirim hasil `subscription.toJSON()` ke
+   `POST /api/v1/notifications/subscribe`:
+
+```json
+{
+  "endpoint": "https://fcm.googleapis.com/fcm/send/<token-push-service>",
+  "expirationTime": null,
+  "keys": {"p256dh":"<public-key-browser-base64url>","auth":"<auth-secret-browser-base64url>"}
+}
+```
+
+Respons 200: `{"status":"subscribed","device_id":"solar-001"}`. Register ulang dengan
+endpoint/kunci yang sama bersifat idempotent. Endpoint yang sama dengan kunci berbeda
+ditolak 409 agar subscription aktif tidak ditimpa. Prototipe dibatasi 100 subscription;
+kapasitas penuh juga menghasilkan 409. Browser dengan subscription yang berubah perlu
+menghapus subscription lama terlebih dahulu atau mendaftarkan endpoint baru.
+
+3. `POST /api/v1/notifications/unsubscribe` menerima struktur subscription yang sama.
+   Respons 200: `{"status":"unsubscribed"}`. Unsubscribe idempotent dan hanya menghapus
+   record bila endpoint **dan kedua kunci** cocok; mengetahui endpoint saja tidak cukup.
+   Simpan subscription sampai request unsubscribe selesai. Nilai expirationTime yang
+   telah lewat tetap diterima untuk unsubscribe.
+
+POST membutuhkan `Content-Type: application/json`, body maksimum 4 KiB, dan header
+Origin browser yang diizinkan. Tidak memakai API key IoT/AI. GET public-key boleh
+berasal dari klien tanpa Origin; Origin tidak dikenal ditolak. Konfigurasi VAPID belum
+lengkap menghasilkan 503. Input tidak valid/kedaluwarsa menghasilkan 422.
+
+CORS khusus notifikasi mengizinkan GET atau POST sesuai endpoint, serta OPTIONS dan
+header Content-Type/Accept. Origin memakai daftar yang telah ada di `index.js`:
+`https://preview-solar-monitoring.pages.dev` dan `http://localhost:3000`. Tidak memakai
+wildcard atau cookies; tidak menambahkan izin POST pada CORS monitoring. Jika domain
+frontend berubah, tinjau dan ubah daftar tersebut sebelum deployment. Pemeriksaan
+Origin adalah perlindungan browser, bukan autentikasi terhadap klien non-browser.
+Endpoint subscription prototipe tidak menyediakan identitas pengguna atau rate limit
+per klien; batas kapasitas menahan pertumbuhan penyimpanan, bukan seluruh penyalahgunaan.
+
+Push service yang diterima: FCM (`fcm.googleapis.com/fcm/send/...`), Mozilla
+(`updates.push.services.mozilla.com/wpush/v1/...` atau `/wpush/v2/...`), dan Safari
+(`web.push.apple.com/...`). Hanya HTTPS, tanpa credentials, query, fragment, atau port
+nonstandar. Redirect pengiriman ditolak. Host dan path lain perlu ditinjau sebelum
+menambah dukungan; URL arbitrer tidak boleh ditambahkan ke daftar izin.
+
+Payload terenkripsi `aes128gcm` berisi:
+
+```json
+{
+  "event_id": "solar-001:1",
+  "device_id": "solar-001",
+  "status": "offline",
+  "last_seen": "2026-12-10T00:00:00.000Z",
+  "reason": "unknown",
+  "title": "ESP8266 Offline",
+  "body": "Perangkat solar-001 berubah menjadi offline.",
+  "tag": "solar-001:1"
+}
+```
+
+Frontend perlu Service Worker pada secure context, handler `push`, dan pemanggilan
+`showNotification()`. Gunakan `event_id` untuk deduplikasi sisi browser juga. Backend
+ini tidak memasang atau mengubah Service Worker frontend. Pengujian browser nyata,
+izin pengguna, dan penerimaan notifikasi di background masih perlu dilakukan.
+
+### Penyimpanan dan jaminan pengiriman
+
+Migrasi `0003_web_push.sql` membuat tiga tabel tambahan:
+
+- `push_subscriptions`: endpoint, kunci browser, expirationTime, waktu pendaftaran.
+- `push_device_state`: status terakhir, versi transisi, dan waktu pemeriksaan.
+- `push_deliveries`: antrean per versi transisi/subscription dan hasil pengiriman.
+
+State dan antrean diperbarui dalam satu transaksi D1 batch. Constraint unik dan atomic
+claim sebelum HTTP mencegah Cron bersamaan/retry mengirim event yang sama dua kali.
+Inisialisasi, subscription baru, atau subscribe ulang tidak langsung mengirim status.
+Kunci VAPID private tidak disimpan di D1. Endpoint dan kunci subscription tidak dicatat
+ke log atau disertakan dalam respons API.
+
+Kebijakan ini **at-most-once attempt**, bukan jaminan exactly-once delivery. Jika
+Worker berhenti sesudah claim, timeout terjadi setelah push service menerima request,
+atau push service menolak request, event tidak dikirim ulang otomatis. Ini mengutamakan
+pencegahan duplikat dengan konsekuensi kemungkinan kehilangan notifikasi. Hasil 2xx
+berarti push service menerima request, bukan bukti browser menampilkannya. Outcome
+`claimed`, `uncertain`, dan `http_*` dapat diperiksa administrator untuk diagnosis.
+
+404/410 menghapus subscription beserta antreannya. Subscription dengan expirationTime
+lewat dibersihkan sebelum pengiriman. Queue memproses maksimum **5 penerima per tick**,
+secara berurutan, dengan timeout HTTP 10 detik. Sisa pending diproses pada tick berikutnya;
+pending yang lebih dari 24 jam ditandai expired. Hasil terminal disimpan tujuh hari.
+TTL request push adalah 180 detik setelah diterima push service.
+
+Tidak memakai dependency Node.js/runtime berbayar, Queues, atau Durable Objects.
+Paket Workers Free mendukung Cron; batas yang diperiksa saat implementasi adalah
+50 subrequest/invocation dan 10 ms CPU. Batch kecil membatasi jumlah query/fetch;
+operasi kriptografi memakai Web Crypto. Kuota D1 dan Workers tetap dibagi dengan
+monitoring: jangan mengartikan kompatibilitas Free sebagai kapasitas tanpa batas.
+CPU/kuota serta latensi harus dipantau pada pilot nyata; mock test bukan benchmark CPU
+runtime Free. Banyak subscriber atau transisi cepat dapat menambah waktu tunggu queue.
+
+### Konfigurasi VAPID dan langkah penerapan
+
+Variabel runtime tambahan:
+
+| Nama | Penyimpanan |
+|---|---|
+| `VAPID_PUBLIC_KEY` | Variabel Worker atau secret; sengaja tersedia melalui public-key |
+| `VAPID_PRIVATE_KEY` | **Cloudflare Secret**, base64url scalar P-256 32 byte |
+| `VAPID_SUBJECT` | Kontak nyata berformat `mailto:...` atau URL HTTPS |
+
+Buat pasangan kunci satu kali. Contoh PowerShell berikut menangkap hasil di variabel,
+tanpa mencetak private key atau memasukkannya ke riwayat perintah secara literal:
+
+```powershell
+$vapidKeys = node --input-type=module -e 'const k=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]); const j=await crypto.subtle.exportKey("jwk",k.privateKey); process.stdout.write(JSON.stringify({public_key:Buffer.from(await crypto.subtle.exportKey("raw",k.publicKey)).toString("base64url"),private_key:j.d}));' | ConvertFrom-Json
+```
+
+Simpan key pair dengan aman dan jangan aktifkan transcript/debug logging. Untuk uji
+lokal, tambahkan key pair dan subject ke `.dev.vars` yang diabaikan Git tanpa membagikan
+private key. Jangan mengganti pasangan kunci tanpa rencana registrasi ulang browser.
+
+Perintah berikut **belum dijalankan ke remote**; hanya setelah persetujuan:
+
+```powershell
+# Dari backend/: private key dikirim melalui stdin, tidak dicetak.
+$vapidKeys.private_key | npx wrangler secret put VAPID_PRIVATE_KEY
+$vapidKeys.public_key | npx wrangler secret put VAPID_PUBLIC_KEY
+npx wrangler secret put VAPID_SUBJECT
+Remove-Variable vapidKeys
+
+# Tinjau backup/migrasi D1, lalu terapkan sebelum deployment kode baru.
+npx wrangler d1 migrations apply DB --remote
+npm test
+npm run build
+npm run deploy
+```
+
+Public key/subject juga boleh dikonfigurasi sebagai `vars` di Wrangler, dengan private
+key tetap sebagai Secret. Cron pertama menjadi baseline dan tidak menotifikasi.
+Propagasi Cron Cloudflare dapat memerlukan waktu beberapa menit. Periksa konfigurasi
+kontak, origin frontend, browser permission, dan subscription sebelum uji transisi.
+
+Untuk menerapkan tabel lokal secara manual:
+
+```powershell
+npx wrangler d1 migrations apply DB --local
+npm run dev -- --test-scheduled
+```
+
+Runtime lokal menyediakan `/__scheduled?cron=*+*+*+*+*` untuk memicu pemeriksaan. Jangan
+menggunakan subscription browser sungguhan untuk tes otomatis; tes memakai kunci
+sementara, database in-memory, dan push service mock. Migrasi `0003_web_push.sql` sudah berhasil diterapkan pada D1 lokal setelah mendapat persetujuan. Database remote belum dimigrasikan.
+
+Verifikasi APP-006: **56 pengujian berhasil, 0 gagal**, termasuk dekripsi payload,
+verifikasi VAPID, transisi dua arah, inisialisasi tanpa notifikasi, Cron bersamaan,
+rollback transaksi, expiry, pembatasan batch, CORS/SSRF, dan regresi monitoring/AI.
+Dry-run build berhasil. Belum ada migrasi remote, deployment, commit, atau push.
+
+Referensi protokol dan batas platform:
+[RFC 8291](https://datatracker.ietf.org/doc/html/rfc8291),
+[RFC 8292](https://datatracker.ietf.org/doc/html/rfc8292),
+[Workers limits](https://developers.cloudflare.com/workers/platform/limits/),
+[Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/).

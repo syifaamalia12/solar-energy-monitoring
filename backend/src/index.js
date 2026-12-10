@@ -1,7 +1,8 @@
 
 import { errorResponse, requirePrototypeDevice } from "./api.js";
 import { handlePredictions, verifyAI } from "./predictions.js";
-import { readSensorDay, insertSensor, lastReceivedAt } from "./database.js";
+import { readSensorDay, insertSensor, lastReceivedAt, deviceStatus } from "./database.js";
+import { handleNotifications, checkNotifications } from "./notifications.js";
 import { handleHistory } from "./history.js";
 
 const ZONE = "Asia/Jakarta";
@@ -128,11 +129,7 @@ const api = {
         catch { return json({ detail: "Invalid device_id" }, 422); }
         requirePrototypeDevice(deviceId, env);
         const receivedAt = await lastReceivedAt(env, deviceId);
-        const lastSeenMs = receivedAt === null ? NaN : Date.parse(receivedAt);
-        const age = Date.now() - lastSeenMs;
-        return json({ device_id: deviceId,
-          status: Number.isFinite(age) && age >= 0 && age < 180000 ? "online" : "offline",
-          last_seen: Number.isFinite(lastSeenMs) ? receivedAt : null, reason: "unknown" });
+        return json({ device_id: deviceId, ...deviceStatus(receivedAt), reason: "unknown" });
       } catch (error) { return errorResponse(error); }
     }
 
@@ -363,8 +360,16 @@ function withCors(response, origin) {
 }
 
 export default {
+  async scheduled(controller, env, ctx) {
+    try { await checkNotifications(env); }
+    catch { console.error('PUSH_CRON_FAILED'); }
+  },
   async fetch(request, env) {
     const origin = request.headers.get("Origin");
+    const path = new URL(request.url).pathname.replace(/\/+$/, '');
+    if (['/api/v1/notifications/public-key', '/api/v1/notifications/subscribe', '/api/v1/notifications/unsubscribe'].includes(path)) {
+      return handleNotifications(request, env, path, ALLOWED_WEB_ORIGINS);
+    }
 
     // Pemeriksaan izin awal dari browser.
     if (request.method === "OPTIONS") {

@@ -1,8 +1,11 @@
-﻿import { test, beforeEach, afterEach } from 'node:test';
+import { test, before, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import worker from '../src/index.js';
+import { encode64, decode64, vapidAuthorization, encryptPush } from '../src/web-push.js';
+import { checkNotifications } from '../src/notifications.js';
+const pushMigration = readFileSync(new URL('../migrations/0003_web_push.sql', import.meta.url), 'utf8');
 const migration = readFileSync(new URL('../migrations/0001_initial.sql', import.meta.url), 'utf8');
 const receivedAtMigration = readFileSync(new URL('../migrations/0002_sensor_received_at.sql', import.meta.url), 'utf8');
 let sql, env;
@@ -14,9 +17,10 @@ function binding() {
  return { prepare(query) {
   return { bind(...values) {
    const stmt = sql.prepare(query);
-   return { async all(){return {success:true,results:stmt.all(...values)};}, async first(){return stmt.get(...values)??null;}, async run(){const result=stmt.run(...values);return {success:true,meta:{changes:Number(result.changes)}};} };
+   const run=()=>{const result=stmt.run(...values);return {success:true,meta:{changes:Number(result.changes)}};};
+   return { _run:run, async all(){return {success:true,results:stmt.all(...values)};}, async first(){return stmt.get(...values)??null;}, async run(){return run();} };
   }};
- }};
+ }, async batch(statements){sql.exec('BEGIN');try{const results=statements.map(s=>s._run());sql.exec('COMMIT');return results;}catch(e){sql.exec('ROLLBACK');throw e;}} };
 }
 async function request(path,{method='GET',body,key,headers={}}={},configuration=env) {
  return worker.fetch(new Request('https://worker.invalid'+path,{method,headers:{...(body!==undefined?{'Content-Type':'application/json'}:{}),...(key?{'x-api-key':key}:{}),...headers},...(body!==undefined?{body:typeof body==='string'?body:JSON.stringify(body)}:{})}),configuration);
@@ -24,7 +28,7 @@ async function request(path,{method='GET',body,key,headers={}}={},configuration=
 const postSensor = body => request('/api/v1/monitoring',{method:'POST',body,key:env.IOT_API_KEY});
 const postPrediction = body => request('/api/v1/ai/predictions',{method:'POST',body,key:env.AI_API_KEY});
 beforeEach(()=>{
- sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');sql.exec(migration);sql.exec(receivedAtMigration);
+ sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');sql.exec(migration);sql.exec(receivedAtMigration);sql.exec(pushMigration);
  sql.prepare('INSERT INTO devices(device_id) VALUES (?), (?)').run('solar-001','solar-002');
  env={DB:binding(),IOT_API_KEY:'mock-iot',AI_API_KEY:'mock-ai',PUBLIC_DEVICE_IDS:'["solar-001","solar-002"]'};
  globalThis.fetch=async()=>{throw new Error('Network forbidden in tests');};
@@ -266,4 +270,108 @@ test('received_at migration preserves existing rows without fabricating last_see
  const old=new DatabaseSync(':memory:');try{old.exec(migration);old.prepare('INSERT INTO sensor_readings VALUES (?,?,?,?,?,?,?,?,?,?,?)').run('solar-001','2026-11-02','old','old','2026-11-02T00:00:00Z',Date.parse('2026-11-02T00:00:00Z'),12,2,24,0.4,60);old.exec(receivedAtMigration);
  const row=old.prepare('SELECT * FROM sensor_readings').get();assert.equal(row.energy_wh,0.4);assert.equal(row.received_at,null);assert.equal(row.reading_id,'old');}finally{old.close();}
  await postSensor(sensor());sql.exec('UPDATE sensor_readings SET received_at=NULL');assert.equal((await (await request('/api/v1/devices/solar-001/status')).json()).last_seen,null);
+});
+
+let pushKeys, receiver, browserSubscription;
+const pushOrigin='https://preview-solar-monitoring.pages.dev';
+const pushRoot='/api/v1/notifications';
+before(async()=>{
+ const signing=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+ const signingJwk=await crypto.subtle.exportKey('jwk',signing.privateKey);
+ pushKeys={VAPID_PUBLIC_KEY:encode64(await crypto.subtle.exportKey('raw',signing.publicKey)),VAPID_PRIVATE_KEY:signingJwk.d,VAPID_SUBJECT:'mailto:push@example.invalid'};
+ receiver=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
+ browserSubscription={endpoint:'https://fcm.googleapis.com/fcm/send/test-browser-token',expirationTime:null,keys:{p256dh:encode64(await crypto.subtle.exportKey('raw',receiver.publicKey)),auth:encode64(crypto.getRandomValues(new Uint8Array(16)))}};
+});
+function pushConfig(){Object.assign(env,pushKeys);}
+const subscribe=(body=browserSubscription)=>request(pushRoot+'/subscribe',{method:'POST',body,headers:{Origin:pushOrigin}});
+const unsubscribe=(body=browserSubscription)=>request(pushRoot+'/unsubscribe',{method:'POST',body,headers:{Origin:pushOrigin}});
+function simulatedPush(code=201){const calls=[];globalThis.fetch=async(url,options)=>{calls.push({url,options});return new Response(null,{status:code});};return calls;}
+async function decryptPush(body){
+ const bytes=new Uint8Array(body);const salt=bytes.slice(0,16);assert.equal(new DataView(bytes.buffer,bytes.byteOffset).getUint32(16),4096);
+ const keyLength=bytes[20],sender=bytes.slice(21,21+keyLength);
+ const senderKey=await crypto.subtle.importKey('raw',sender,{name:'ECDH',namedCurve:'P-256'},false,[]);
+ const shared=await crypto.subtle.deriveBits({name:'ECDH',public:senderKey},receiver.privateKey,256);
+ const derive=async(secret,salt,info,n)=>crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt,info},await crypto.subtle.importKey('raw',secret,'HKDF',false,['deriveBits']),n*8);
+ const recipient=decode64(browserSubscription.keys.p256dh),label=new TextEncoder().encode('WebPush: info\0');
+ const info=new Uint8Array(label.length+recipient.length+sender.length);info.set(label);info.set(recipient,label.length);info.set(sender,label.length+recipient.length);
+ const ikm=await derive(shared,decode64(browserSubscription.keys.auth),info,32);
+ const cek=await derive(ikm,salt,new TextEncoder().encode('Content-Encoding: aes128gcm\0'),16);
+ const iv=await derive(ikm,salt,new TextEncoder().encode('Content-Encoding: nonce\0'),12);
+ const plain=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv},await crypto.subtle.importKey('raw',cek,'AES-GCM',false,['decrypt']),bytes.slice(21+keyLength)));
+ assert.equal(plain.at(-1),2);return JSON.parse(new TextDecoder().decode(plain.slice(0,-1)));
+}
+test('Web Push encryption decrypts at browser and VAPID signature/audience are valid',async()=>{
+ const payload={device_id:'solar-001',status:'offline',body:'Perangkat offline'};
+ assert.deepEqual(await decryptPush(await encryptPush({p256dh:browserSubscription.keys.p256dh,auth:browserSubscription.keys.auth},payload)),payload);
+ const auth=await vapidAuthorization(browserSubscription.endpoint,pushKeys);const token=auth.split('t=')[1].split(',')[0];const [h,p,s]=token.split('.');
+ const claims=JSON.parse(new TextDecoder().decode(decode64(p)));assert.equal(claims.aud,'https://fcm.googleapis.com');assert.equal(claims.sub,pushKeys.VAPID_SUBJECT);assert.ok(claims.exp>Date.now()/1000);
+ const key=await crypto.subtle.importKey('raw',decode64(pushKeys.VAPID_PUBLIC_KEY),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);assert.ok(await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,decode64(s),new TextEncoder().encode(h+'.'+p)));
+});
+test('notification public key, subscribe and unsubscribe follow frontend contract',async()=>{
+ pushConfig();const key=await request(pushRoot+'/public-key',{headers:{Origin:pushOrigin}});assert.equal(key.status,200);assert.equal((await key.json()).public_key,pushKeys.VAPID_PUBLIC_KEY);
+ const response=await subscribe();assert.equal(response.status,200);assert.equal(response.headers.get('Access-Control-Allow-Origin'),pushOrigin);assert.deepEqual(await response.json(),{status:'subscribed',device_id:'solar-001'});
+ assert.equal((await subscribe()).status,200);assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM push_subscriptions').get().n,1);
+ assert.equal((await unsubscribe()).status,200);assert.equal((await unsubscribe()).status,200);assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM push_subscriptions').get().n,0);
+});
+test('notification CORS allows POST only on notification routes and denies hostile origin/preflight',async()=>{
+ pushConfig();const response=await request(pushRoot+'/subscribe',{method:'OPTIONS',headers:{Origin:pushOrigin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type'}});assert.equal(response.status,204);assert.ok(response.headers.get('Access-Control-Allow-Methods').includes('POST'));
+ for(const headers of [{Origin:'https://evil.invalid'},{}])assert.equal((await request(pushRoot+'/subscribe',{method:'POST',body:browserSubscription,headers})).status,403);
+ assert.equal((await request(pushRoot+'/subscribe',{method:'OPTIONS',headers:{Origin:pushOrigin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'x-api-key'}})).status,403);
+ const monitoring=await request('/api/v1/monitoring',{method:'OPTIONS',headers:{Origin:pushOrigin,'Access-Control-Request-Method':'POST'}});assert.ok(!monitoring.headers.get('Access-Control-Allow-Methods').includes('POST'));
+});
+test('subscription rejects SSRF endpoints, redirects targets, malformed and expired keys',async()=>{
+ pushConfig();for(const endpoint of ['http://fcm.googleapis.com/fcm/send/x','https://127.0.0.1/x','https://fcm.googleapis.com.evil.invalid/fcm/send/x','https://fcm.googleapis.com:8443/fcm/send/x','https://user:pass@fcm.googleapis.com/fcm/send/x','https://fcm.googleapis.com/fcm/send/x?url=http://localhost','https://fcm.googleapis.com/fcm/send/x#fragment'])assert.equal((await subscribe({...browserSubscription,endpoint})).status,422);
+ assert.equal((await subscribe({...browserSubscription,keys:{auth:'bad',p256dh:'bad'}})).status,422);
+ assert.equal((await subscribe({...browserSubscription,expirationTime:1})).status,422);
+ assert.equal((await subscribe({...browserSubscription,extra:'not-allowed'})).status,422);
+});
+test('keys prove possession for mutation; conflicting subscription cannot overwrite',async()=>{
+ pushConfig();await subscribe();const wrong={...browserSubscription,keys:{...browserSubscription.keys,auth:encode64(crypto.getRandomValues(new Uint8Array(16)))}};
+ assert.equal((await subscribe(wrong)).status,409);await unsubscribe(wrong);assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM push_subscriptions').get().n,1);
+});
+test('cron initializes silently and sends each online/offline transition exactly once',async(t)=>{
+ const now=Date.parse('2026-12-10T00:00:00Z');t.mock.timers.enable({apis:['Date'],now});pushConfig();await subscribe();await postSensor(sensor());const pushes=simulatedPush();
+ await checkNotifications(env);assert.equal(pushes.length,0);
+ t.mock.timers.setTime(now+179999);await checkNotifications(env);assert.equal(pushes.length,0);
+ t.mock.timers.setTime(now+180000);await checkNotifications(env);assert.equal(pushes.length,1);assert.equal((await decryptPush(pushes[0].options.body)).status,'offline');
+ t.mock.timers.setTime(now+240000);await checkNotifications(env);assert.equal(pushes.length,1);
+ await postSensor(sensor({reading_id:'back-online',timestamp:'2026-11-02T00:00:00Z'}));t.mock.timers.setTime(now+240001);await checkNotifications(env);assert.equal(pushes.length,2);assert.equal((await decryptPush(pushes[1].options.body)).status,'online');
+ assert.equal(pushes[0].options.redirect,'error');assert.equal(pushes[0].options.headers['Content-Encoding'],'aes128gcm');
+});
+test('cron retries/concurrent invocations cannot duplicate a delivery',async(t)=>{
+ const now=Date.parse('2026-12-10T00:00:00Z');t.mock.timers.enable({apis:['Date'],now});pushConfig();await subscribe();await postSensor(sensor());const pushes=simulatedPush();await checkNotifications(env);
+ t.mock.timers.setTime(now+180000);await Promise.all([checkNotifications(env),checkNotifications(env)]);await checkNotifications(env);assert.equal(pushes.length,1);assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM push_deliveries').get().n,1);
+});
+test('no data initializes offline silently, only solar-001 changes trigger events',async(t)=>{
+ const now=Date.parse('2026-12-10T00:00:00Z');t.mock.timers.enable({apis:['Date'],now});pushConfig();await subscribe();const pushes=simulatedPush();await checkNotifications(env);assert.equal(pushes.length,0);
+ t.mock.timers.setTime(now+60000);await postSensor(sensor({device_id:'solar-002'}));await checkNotifications(env);assert.equal(pushes.length,0);
+ t.mock.timers.setTime(now+120000);await postSensor(sensor());await checkNotifications(env);assert.equal(pushes.length,1);
+});
+test('404/410 from push service remove expired subscriptions',async(t)=>{
+ const now=Date.parse('2026-12-10T00:00:00Z');t.mock.timers.enable({apis:['Date'],now});pushConfig();await subscribe();await subscribe({...browserSubscription,endpoint:'https://fcm.googleapis.com/fcm/send/second-expired'});let sends=0;globalThis.fetch=async()=>new Response(null,{status:++sends===1?404:410});await postSensor(sensor());await checkNotifications(env);t.mock.timers.setTime(now+180000);await checkNotifications(env);assert.equal(sends,2);assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM push_subscriptions').get().n,0);
+});
+test('ambiguous push network failure is not resent while status stays unchanged',async(t)=>{
+ const now=Date.parse('2026-12-10T00:00:00Z');t.mock.timers.enable({apis:['Date'],now});pushConfig();await subscribe();await postSensor(sensor());await checkNotifications(env);let count=0;globalThis.fetch=async()=>{count++;throw new Error('private failure');};t.mock.timers.setTime(now+180000);await checkNotifications(env);t.mock.timers.setTime(now+240000);await checkNotifications(env);assert.equal(count,1);assert.equal(sql.prepare('SELECT outcome FROM push_deliveries').get().outcome,'uncertain');
+});
+test('cron bounds work to five pushes per tick and drains remaining pending deliveries',async(t)=>{
+ const now=Date.parse('2026-12-10T00:00:00Z');t.mock.timers.enable({apis:['Date'],now});pushConfig();for(let i=0;i<7;i++)await subscribe({...browserSubscription,endpoint:'https://fcm.googleapis.com/fcm/send/test-'+i});await postSensor(sensor());await checkNotifications(env);const pushes=simulatedPush();t.mock.timers.setTime(now+180000);await checkNotifications(env);assert.equal(pushes.length,5);t.mock.timers.setTime(now+240000);await checkNotifications(env);assert.equal(pushes.length,7);
+});
+test('unsubscription cascades pending deliveries and expirationTime removes subscription',async(t)=>{
+ const now=Date.parse('2026-12-10T00:00:00Z');t.mock.timers.enable({apis:['Date'],now});pushConfig();await subscribe({...browserSubscription,expirationTime:now+60000});await checkNotifications(env);t.mock.timers.setTime(now+60000);await checkNotifications(env);assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM push_subscriptions').get().n,0);
+});
+test('missing VAPID fails safely without modifying persisted status',async()=>{
+ assert.equal((await request(pushRoot+'/public-key')).status,503);await assert.rejects(checkNotifications(env));assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM push_device_state').get().n,0);
+});
+
+test('Worker scheduled entrypoint invokes persisted transition dispatch',async(t)=>{
+ const now=Date.parse('2026-12-10T00:00:00Z');t.mock.timers.enable({apis:['Date'],now});pushConfig();await subscribe();await postSensor(sensor());const pushes=simulatedPush();await worker.scheduled({cron:'* * * * *'},env,{});t.mock.timers.setTime(now+180000);await worker.scheduled({cron:'* * * * *'},env,{});assert.equal(pushes.length,1);
+});
+test('D1 transition transaction rolls back state and deliveries together on failure',async(t)=>{
+ const now=Date.parse('2026-12-10T00:00:00Z');t.mock.timers.enable({apis:['Date'],now});pushConfig();await subscribe();await postSensor(sensor());await checkNotifications(env);const pushes=simulatedPush();
+ sql.exec("CREATE TRIGGER simulate_failure BEFORE UPDATE ON push_device_state BEGIN SELECT RAISE(ABORT,'test failure'); END;");t.mock.timers.setTime(now+180000);await assert.rejects(checkNotifications(env));assert.equal(sql.prepare('SELECT status FROM push_device_state').get().status,'online');assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM push_deliveries').get().n,0);assert.equal(pushes.length,0);
+ sql.exec('DROP TRIGGER simulate_failure');await checkNotifications(env);assert.equal(pushes.length,1);
+});
+test('prototype subscription cap bounds storage while permitting idempotent renewal',async()=>{
+ pushConfig();await subscribe();for(let i=1;i<100;i++)sql.prepare('INSERT INTO push_subscriptions VALUES (?,?,?,?,?,?)').run('test-'+i,'https://fcm.googleapis.com/fcm/send/cap-'+i,browserSubscription.keys.p256dh,browserSubscription.keys.auth,null,Date.now());
+ assert.equal((await subscribe({...browserSubscription,endpoint:'https://fcm.googleapis.com/fcm/send/over-cap'})).status,409);assert.equal((await subscribe()).status,200);assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM push_subscriptions').get().n,100);
 });

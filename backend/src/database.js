@@ -26,6 +26,12 @@ export async function lastReceivedAt(env, deviceId) {
     ORDER BY received_at DESC LIMIT 1`).bind(deviceId).first();
   return row?.received_at ?? null;
 }
+export function deviceStatus(receivedAt, now = Date.now()) {
+  const time = receivedAt === null ? NaN : Date.parse(receivedAt);
+  const age = now - time;
+  return { status: Number.isFinite(age) && age >= 0 && age < 180000 ? 'online' : 'offline',
+    last_seen: Number.isFinite(time) ? receivedAt : null };
+}
 export async function findDevice(env, deviceId) {
   return db(env).prepare("SELECT device_id FROM devices WHERE device_id = ?").bind(deviceId).first();
 }
