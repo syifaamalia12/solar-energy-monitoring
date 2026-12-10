@@ -15,7 +15,11 @@ class DashboardApiException implements Exception {
   String toString() => message;
 }
 
-class ApiDashboardService implements DashboardService {
+abstract class DeviceStatusService {
+  Future<DeviceConnectionStatus> fetchDeviceStatus();
+}
+
+class ApiDashboardService implements DashboardService, DeviceStatusService {
   ApiDashboardService({
     required this.baseUrl,
     required this.deviceId,
@@ -95,6 +99,33 @@ class ApiDashboardService implements DashboardService {
     }
 
     return value;
+  }
+
+  @override
+  Future<DeviceConnectionStatus> fetchDeviceStatus() async {
+    final data = await _get(
+      '/api/v1/devices/${Uri.encodeComponent(deviceId)}/status',
+      {},
+    );
+    final status = data['status'];
+    final seen = data['last_seen'];
+    DateTime? lastSeen;
+    if (seen is String && RegExp(r'(Z|[+-]\d{2}:\d{2})$').hasMatch(seen)) {
+      lastSeen = DateTime.tryParse(seen);
+    }
+    if (data['device_id'] != deviceId ||
+        (status != 'online' && status != 'offline') ||
+        !data.containsKey('last_seen') ||
+        (seen != null && lastSeen == null) ||
+        (status == 'online' && lastSeen == null)) {
+      throw const DashboardApiException(
+        'Format status perangkat tidak sesuai.',
+      );
+    }
+    return DeviceConnectionStatus(
+      isOnline: status == 'online',
+      lastSeen: lastSeen,
+    );
   }
 
   @override

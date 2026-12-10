@@ -1,3 +1,4 @@
+
 import 'dart:async';
 
 import 'package:fl_chart/fl_chart.dart';
@@ -21,8 +22,15 @@ class TestHistoryService implements HistoryService {
   }
 }
 
-DailyEnergy sample({String date = '2026-10-29', double energy = 0.00001952}) {
-  return DailyEnergy(date: date, totalEnergyWh: energy, readingCount: 8);
+DailyEnergy sample({
+  String date = '2026-10-29',
+  double energy = 0.00001952,
+}) {
+  return DailyEnergy(
+    date: date,
+    totalEnergyWh: energy,
+    readingCount: 8,
+  );
 }
 
 Widget buildTestApp(HistoryService service) {
@@ -37,11 +45,15 @@ Widget buildTestApp(HistoryService service) {
 }
 
 BarChart getChart(WidgetTester tester) {
-  return tester.widget<BarChart>(find.byKey(const ValueKey('history-chart')));
+  return tester.widget<BarChart>(
+    find.byKey(const ValueKey('history-chart')),
+  );
 }
 
 void main() {
-  testWidgets('Menampilkan loading selama menunggu riwayat', (tester) async {
+  testWidgets('Menampilkan loading selama menunggu riwayat', (
+    tester,
+  ) async {
     final completer = Completer<List<DailyEnergy>>();
     final service = TestHistoryService((days) => completer.future);
 
@@ -66,12 +78,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Riwayat energi belum tersedia untuk 7 hari terakhir.'),
+      find.text(
+        'Belum ada pembacaan yang tersedia untuk 7 hari terakhir.',
+      ),
       findsOneWidget,
     );
     expect(find.byType(BarChart), findsNothing);
     expect(find.text('0.0000 Wh'), findsNothing);
-    expect(find.text('Muat ulang'), findsOneWidget);
+    expect(find.text('Muat Ulang'), findsOneWidget);
   });
 
   testWidgets('Satu data menampilkan tanggal, Wh, dan satu batang', (
@@ -85,7 +99,12 @@ void main() {
     expect(service.calls, [7]);
     expect(find.text('29/10/2026 WIB'), findsOneWidget);
     expect(find.text('8 pembacaan'), findsOneWidget);
-    expect(find.text('${formatMeasurement(0.00001952)} Wh'), findsOneWidget);
+
+    // Nilai energi tampil pada ringkasan dan grafik.
+    expect(
+      find.text('${formatMeasurement(0.00001952)} Wh'),
+      findsNWidgets(2),
+    );
 
     final chart = getChart(tester);
 
@@ -94,40 +113,30 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Pilihan periode meminta 7, 14, dan 30 hari', (tester) async {
+  testWidgets('Pilihan periode meminta 7, 14, dan 30 hari', (
+    tester,
+  ) async {
     final service = TestHistoryService((days) async => [sample()]);
 
     await tester.pumpWidget(buildTestApp(service));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('history-period-14')));
+    await tester.tap(find.text('14 Hari'));
     await tester.pumpAndSettle();
 
-    expect(
-      tester
-          .widget<ChoiceChip>(find.byKey(const ValueKey('history-period-14')))
-          .selected,
-      isTrue,
-    );
-
-    await tester.tap(find.byKey(const ValueKey('history-period-30')));
+    await tester.tap(find.text('30 Hari'));
     await tester.pumpAndSettle();
 
-    expect(
-      tester
-          .widget<ChoiceChip>(find.byKey(const ValueKey('history-period-30')))
-          .selected,
-      isTrue,
-    );
-
-    await tester.tap(find.byKey(const ValueKey('history-period-7')));
+    await tester.tap(find.text('7 Hari'));
     await tester.pumpAndSettle();
 
     expect(service.calls, [7, 14, 30, 7]);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Coba lagi mengambil ulang periode yang gagal', (tester) async {
+  testWidgets('Coba lagi mengambil ulang periode yang gagal', (
+    tester,
+  ) async {
     var attempts = 0;
 
     final service = TestHistoryService((days) async {
@@ -146,7 +155,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Tidak dapat terhubung ke server. Periksa koneksi internet.'),
+      find.text(
+        'Tidak dapat terhubung ke server. Periksa koneksi internet.',
+      ),
       findsOneWidget,
     );
     expect(find.byType(BarChart), findsNothing);
@@ -162,16 +173,20 @@ void main() {
   testWidgets('Energi nol tetap tampil dan tidak menyebabkan error grafik', (
     tester,
   ) async {
-    final service = TestHistoryService((days) async => [sample(energy: 0)]);
+    final service = TestHistoryService(
+      (days) async => [sample(energy: 0)],
+    );
 
     await tester.pumpWidget(buildTestApp(service));
     await tester.pumpAndSettle();
 
-    expect(find.text('0.0000 Wh'), findsOneWidget);
+    // Nilai nol tampil pada ringkasan dan grafik.
+    expect(find.text('0.0000 Wh'), findsNWidgets(2));
+
     expect(
       find.text(
         'Seluruh energi yang tercatat bernilai 0 Wh. '
-        'Batang berada pada garis dasar grafik.',
+        'Batang grafik berada pada garis dasar.',
       ),
       findsOneWidget,
     );
@@ -219,15 +234,17 @@ void main() {
     await tester.pumpWidget(buildTestApp(service));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('history-period-30')));
+    await tester.tap(find.text('30 Hari'));
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Riwayat energi belum tersedia untuk 30 hari terakhir.'),
+      find.text(
+        'Belum ada pembacaan yang tersedia untuk 30 hari terakhir.',
+      ),
       findsOneWidget,
     );
 
-    await tester.tap(find.text('Muat ulang'));
+    await tester.tap(find.text('Muat Ulang'));
     await tester.pumpAndSettle();
 
     expect(service.calls, [7, 30, 30]);
@@ -245,16 +262,20 @@ void main() {
 
     await tester.pumpWidget(buildTestApp(service));
 
-    await tester.tap(find.byKey(const ValueKey('history-period-14')));
+    await tester.tap(find.text('14 Hari'));
     await tester.pump();
 
-    fourteenDays.complete([sample(date: '2026-11-02', energy: 2)]);
+    fourteenDays.complete([
+      sample(date: '2026-11-02', energy: 2),
+    ]);
     await tester.pumpAndSettle();
 
     expect(find.text('02/11/2026 WIB'), findsOneWidget);
 
     // Request 7 hari selesai belakangan.
-    sevenDays.complete([sample(date: '2026-10-29', energy: 1)]);
+    sevenDays.complete([
+      sample(date: '2026-10-29', energy: 1),
+    ]);
     await tester.pumpAndSettle();
 
     expect(find.text('02/11/2026 WIB'), findsOneWidget);

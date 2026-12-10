@@ -30,3 +30,11 @@ class DashboardData {
 
   bool get hasDailyReadings => readingCount > 0;
 }
+
+// Status komunikasi berdasarkan waktu penerimaan di server.
+class DeviceConnectionStatus {
+  const DeviceConnectionStatus({required this.isOnline, this.lastSeen});
+
+  final bool isOnline;
+  final DateTime? lastSeen;
+}
