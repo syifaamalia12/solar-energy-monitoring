@@ -102,7 +102,7 @@ void main() {
 
     await openTab(tester, 'Pengaturan');
     expect(pageTitle(tester), 'Pengaturan');
-    expect(find.text('Informasi Perangkat'), findsOneWidget);
+    expect(find.text('Informasi perangkat panel surya'), findsOneWidget);
 
     await openTab(tester, 'Beranda');
     expect(pageTitle(tester), 'Dashboard Monitoring');

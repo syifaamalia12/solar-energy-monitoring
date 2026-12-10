@@ -1,3 +1,4 @@
+
 name: solar_energy_monitoring
 description: "Aplikasi monitoring dan prediksi energi panel surya."
 publish_to: 'none'
@@ -22,6 +23,9 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
 
+  integration_test:
+    sdk: flutter
+
   flutter_lints: ^6.0.0
 
 flutter:
@@ -29,3 +33,4 @@ flutter:
 
   assets:
     - assets/images/solar_panel.png
+    - assets/images/Panel Surya di Bawah Sinar Matahari.png

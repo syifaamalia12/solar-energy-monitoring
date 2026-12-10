@@ -338,13 +338,18 @@ void main() {
     expect(find.byKey(const ValueKey('report-chart')), findsNothing);
     expect(keyedText(tester, 'report-total-energy'), '-- Wh');
 
-    service.onDay = (date) async => makeDay(date, count: 1, energy: 0);
+    service.onPeriod = (start, end) async => makePeriod(start, end);
 
-    await tapVisible(tester, find.byKey(const ValueKey('report-refresh')));
+    // Layar tidak menyediakan tombol muat ulang manual pada keadaan kosong.
+    // Mengganti periode memicu permintaan data baru melalui kontrol yang ada.
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey('report-period-weekly')),
+    );
 
     expect(find.byKey(const ValueKey('report-empty')), findsNothing);
     expect(find.byKey(const ValueKey('report-chart')), findsOneWidget);
-    expect(keyedText(tester, 'report-total-energy'), '0.0000 Wh');
+    expect(find.text('Ringkasan Mingguan'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

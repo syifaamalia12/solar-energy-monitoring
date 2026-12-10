@@ -1,3 +1,4 @@
+
 import 'dart:async';
 
 import 'package:fl_chart/fl_chart.dart';
@@ -28,6 +29,9 @@ class MonitoringScreen extends StatefulWidget {
 
 class _MonitoringScreenState extends State<MonitoringScreen>
     with WidgetsBindingObserver {
+  static const Color _blue = Color(0xFF0866FF);
+  static const Color _muted = Color(0xFF75839A);
+
   late Future<_MonitoringData> _future;
 
   Timer? _timer;
@@ -51,29 +55,28 @@ class _MonitoringScreenState extends State<MonitoringScreen>
   Future<_MonitoringData> _fetch() {
     _isFetching = true;
 
-    final future =
-        Future<_MonitoringData>.sync(() async {
-          final dashboardService = widget.dashboardService;
-          final service = widget.service;
+    final future = Future<_MonitoringData>.sync(() async {
+      final dashboardService = widget.dashboardService;
+      final service = widget.service;
 
-          if (dashboardService == null || service == null) {
-            throw const MonitoringApiException(
-              'Layanan monitoring belum dikonfigurasi.',
-            );
-          }
+      if (dashboardService == null || service == null) {
+        throw const MonitoringApiException(
+          'Layanan monitoring belum dikonfigurasi.',
+        );
+      }
 
-          final results = await Future.wait<Object?>([
-            dashboardService.fetchDashboard(),
-            service.fetchReadings(limit: 100),
-          ]);
+      final results = await Future.wait<Object?>([
+        dashboardService.fetchDashboard(),
+        service.fetchReadings(limit: 100),
+      ]);
 
-          return _MonitoringData(
-            dashboard: results[0] as DashboardData?,
-            readings: results[1] as List<SensorReading>,
-          );
-        }).whenComplete(() {
-          _isFetching = false;
-        });
+      return _MonitoringData(
+        dashboard: results[0] as DashboardData?,
+        readings: results[1] as List<SensorReading>,
+      );
+    }).whenComplete(() {
+      _isFetching = false;
+    });
 
     future.ignore();
     return future;
@@ -134,11 +137,11 @@ class _MonitoringScreenState extends State<MonitoringScreen>
     }
 
     if (age.inMinutes == 0) {
-      return 'Pembacaan terakhir baru saja';
+      return 'Baru saja diterima';
     }
 
     if (age.inHours == 0) {
-      return 'Pembacaan terakhir ${age.inMinutes} menit lalu';
+      return '${age.inMinutes} menit yang lalu';
     }
 
     if (age.inDays == 0) {
@@ -148,14 +151,14 @@ class _MonitoringScreenState extends State<MonitoringScreen>
           ? '$hours jam'
           : '$hours jam $minutes menit';
 
-      return 'Pembacaan terakhir $duration lalu';
+      return '$duration yang lalu';
     }
 
     final days = age.inDays;
     final hours = age.inHours % 24;
     final duration = hours == 0 ? '$days hari' : '$days hari $hours jam';
 
-    return 'Pembacaan terakhir $duration lalu';
+    return '$duration yang lalu';
   }
 
   @override
@@ -163,36 +166,32 @@ class _MonitoringScreenState extends State<MonitoringScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: 8,
+        _buildViewSelector(),
+        const SizedBox(height: 12),
+        Row(
           children: [
-            ChoiceChip(
-              label: const Text('Real-time'),
-              selected: !_showGraph,
-              onSelected: (_) {
-                setState(() => _showGraph = false);
-              },
-            ),
-            ChoiceChip(
-              label: const Text('Grafik'),
-              selected: _showGraph,
-              onSelected: (_) {
-                setState(() => _showGraph = true);
-              },
+            const Icon(Icons.sync, size: 16, color: _blue),
+            const SizedBox(width: 8),
+            const Expanded(
+              child: Text(
+                'Pembaruan otomatis setiap 60 detik selama halaman Monitoring aktif.',
+                style: TextStyle(
+                  color: Color(0xFF596B85),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        const Text(
-          'Data diambil ulang setiap 60 detik saat Monitoring aktif.',
-          style: TextStyle(color: Color(0xFF75839A), fontSize: 11),
-        ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         FutureBuilder<_MonitoringData>(
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
-              return const AppLoading(message: 'Memuat monitoring...');
+              return const AppLoading(
+                message: 'Memuat data monitoring...',
+              );
             }
 
             if (snapshot.hasError) {
@@ -202,8 +201,8 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                 message: error is MonitoringApiException
                     ? error.message
                     : error is DashboardApiException
-                    ? error.message
-                    : 'Monitoring gagal dimuat. Silakan coba lagi.',
+                        ? error.message
+                        : 'Data monitoring gagal dimuat. Silakan coba lagi.',
                 onRetry: _reload,
               );
             }
@@ -211,17 +210,8 @@ class _MonitoringScreenState extends State<MonitoringScreen>
             final data = snapshot.data!;
 
             if (data.dashboard == null && data.readings.isEmpty) {
-              return Column(
-                children: [
-                  const AppEmptyState(
-                    message: 'Data monitoring belum tersedia.',
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: _reload,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Muat ulang'),
-                  ),
-                ],
+              return const AppEmptyState(
+                message: 'Data monitoring belum tersedia.',
               );
             }
 
@@ -232,16 +222,90 @@ class _MonitoringScreenState extends State<MonitoringScreen>
     );
   }
 
+  Widget _buildViewSelector() {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE5EAF1)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _viewButton(
+              label: 'Real-time',
+              icon: Icons.sensors,
+              selected: !_showGraph,
+              onTap: () => setState(() => _showGraph = false),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: _viewButton(
+              label: 'Grafik',
+              icon: Icons.show_chart,
+              selected: _showGraph,
+              onTap: () => setState(() => _showGraph = true),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _viewButton({
+    required String label,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(11),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFEAF2FF) : Colors.white,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(
+            color: selected ? _blue : const Color(0xFFE5EAF1),
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 17,
+              color: selected ? _blue : _muted,
+            ),
+            const SizedBox(width: 7),
+            Text(
+              label,
+              style: TextStyle(
+                color: selected ? _blue : const Color(0xFF45546A),
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildData(_MonitoringData data) {
     final dashboard = data.dashboard;
     final latest = data.readings.isEmpty ? null : data.readings.last;
+
     final timestamp = dashboard?.readingTimestamp ?? latest?.timestamp;
     final voltage = dashboard?.voltageV ?? latest?.voltageV;
     final current = dashboard?.currentA ?? latest?.currentA;
     final power = dashboard?.powerW ?? latest?.powerW;
 
-    final stale =
-        timestamp != null &&
+    final stale = timestamp != null &&
         DateTime.now().toUtc().difference(timestamp.toUtc()) >
             const Duration(minutes: 3);
 
@@ -249,34 +313,18 @@ class _MonitoringScreenState extends State<MonitoringScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (timestamp != null) ...[
-          Text(
-            stale ? 'Belum ada data terbaru' : 'Pembacaan terakhir tersedia',
-            style: TextStyle(
-              color: stale ? const Color(0xFF996000) : const Color(0xFF087E58),
-              fontWeight: FontWeight.w600,
-              fontSize: 12,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(_readingAge(timestamp), style: const TextStyle(fontSize: 11)),
-          const SizedBox(height: 3),
-          Text(_timeWib(timestamp), style: const TextStyle(fontSize: 11)),
-          if (stale) ...[
-            const SizedBox(height: 4),
-            const Text(
-              'Menampilkan pembacaan terakhir yang tersedia.',
-              style: TextStyle(color: Color(0xFF75839A), fontSize: 11),
-            ),
-          ],
-          const SizedBox(height: 12),
+          _buildReadingStatus(timestamp, stale),
+          const SizedBox(height: 16),
         ],
         if (!_showGraph) ...[
           LayoutBuilder(
             builder: (context, constraints) {
-              final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-              final columns = constraints.maxWidth >= 300 && textScale <= 1.2
-                  ? 2
-                  : 1;
+              final textScale =
+                  MediaQuery.textScalerOf(context).scale(14) / 14;
+
+              final columns =
+                  constraints.maxWidth >= 300 && textScale <= 1.2 ? 2 : 1;
+
               final width =
                   (constraints.maxWidth - (columns - 1) * 10) / columns;
 
@@ -305,7 +353,9 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                   _metric(
                     width,
                     'Daya',
-                    power == null ? '-- W' : '${formatMeasurement(power)} W',
+                    power == null
+                        ? '-- W'
+                        : '${formatMeasurement(power)} W',
                     Icons.flash_on,
                     const Color(0xFFE5A000),
                   ),
@@ -316,58 +366,199 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                         ? '${formatMeasurement(dashboard.totalEnergyWh)} Wh'
                         : '-- Wh',
                     Icons.battery_charging_full,
-                    const Color(0xFF0866FF),
+                    _blue,
                   ),
                 ],
               );
             },
           ),
           if (dashboard != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Text(
               'Tanggal rekap energi (WIB): ${dashboard.summaryDate}',
-              style: const TextStyle(color: Color(0xFF75839A), fontSize: 11),
-            ),
-            if (!dashboard.hasDailyReadings)
-              const Text(
-                'Belum ada pembacaan pada tanggal rekap tersebut.',
-                style: TextStyle(fontSize: 11),
+              style: const TextStyle(
+                color: _muted,
+                fontSize: 12,
               ),
+            ),
+            if (!dashboard.hasDailyReadings) ...[
+              const SizedBox(height: 4),
+              const Text(
+                'Belum ada pembacaan energi pada tanggal rekap ini.',
+                style: TextStyle(color: _muted, fontSize: 12),
+              ),
+            ],
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
         ],
-
-        // Real-time: kartu pengukuran, grafik, dan tabel terbaru.
-        // Grafik: fokus grafik dan tabel pembacaan lebih lengkap.
-        _buildGraph(data.readings),
-        const SizedBox(height: 12),
+        if (_showGraph) _buildGraph(data.readings),
+        const SizedBox(height: 16),
         Text(
-          _showGraph ? 'Data pembacaan' : 'Data Terbaru',
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+          _showGraph ? 'Data Pembacaan' : 'Data Terbaru',
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 15,
+            color: Color(0xFF18243A),
+          ),
         ),
         const SizedBox(height: 8),
         if (data.readings.isEmpty)
           const AppEmptyState(
-            message: 'Riwayat pembacaan sensor belum tersedia.',
+            message: 'Belum ada data pembacaan sensor yang tersedia.',
           )
-        else
+        else ...[
           _buildTable(
             data.readings.reversed.take(_showGraph ? 100 : 5).toList(),
           ),
-        const SizedBox(height: 10),
-        const Text(
-          'Data dari API. Riwayat berisi pembacaan terakhir yang tersedia, '
-          'bukan selalu pembacaan hari ini. '
-          'Data pada server masih dapat berupa data pengujian.',
-          style: TextStyle(color: Color(0xFF75839A), fontSize: 11),
-        ),
+          const SizedBox(height: 8),
+          Text(
+            _showGraph
+                ? 'Menampilkan hingga 100 pembacaan terakhir, dari yang terbaru.'
+                : 'Menampilkan 5 pembacaan terbaru yang diterima server.',
+            style: const TextStyle(
+              color: _muted,
+              fontSize: 11,
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: _reload,
-          icon: const Icon(Icons.refresh),
-          label: const Text('Muat ulang'),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFEAF2FF),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.info_outline,
+                size: 18,
+                color: _blue,
+              ),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Data ditampilkan langsung dari API. Pembacaan yang terlihat '
+                  'merupakan data terakhir yang tersedia di server dan dapat '
+                  'mencakup data pengujian.',
+                  style: TextStyle(
+                    color: Color(0xFF596B85),
+                    fontSize: 12,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
+    );
+  }
+
+  Widget _buildReadingStatus(DateTime timestamp, bool stale) {
+    final statusColor = stale
+        ? const Color(0xFF9B6200)
+        : const Color(0xFF087E58);
+
+    final backgroundColor = stale
+        ? const Color(0xFFFFF3D8)
+        : const Color(0xFFE8F7EF);
+
+    final borderColor = stale
+        ? const Color(0xFFFFD88A)
+        : const Color(0xFFB8E6CA);
+
+    return Container(
+      key: const ValueKey('monitoring-reading-status'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(
+              stale
+                  ? Icons.warning_amber_rounded
+                  : Icons.check_circle_outline,
+              color: statusColor,
+              size: 28,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  stale
+                      ? 'BELUM ADA DATA TERBARU'
+                      : 'DATA TERBARU TERSEDIA',
+                  style: TextStyle(
+                    color: statusColor,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  stale
+                      ? 'Pembacaan terakhir ${_readingAge(timestamp)}'
+                      : 'Pembacaan ${_readingAge(timestamp)}',
+                  style: TextStyle(
+                    color: statusColor,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Waktu pembacaan terakhir:',
+                  style: TextStyle(
+                    color: Color(0xFF596B85),
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  _timeWib(timestamp),
+                  style: const TextStyle(
+                    color: Color(0xFF26354A),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  stale
+                      ? 'Angka pengukuran di bawah merupakan data terakhir '
+                          'yang diterima server, bukan kondisi perangkat saat ini. '
+                          'Periksa koneksi internet dan sumber daya perangkat.'
+                      : 'Pembacaan terbaru tersedia dari server. Data akan '
+                          'diperbarui secara otomatis selama halaman Monitoring aktif.',
+                  style: const TextStyle(
+                    color: Color(0xFF596B85),
+                    fontSize: 12,
+                    height: 1.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -382,13 +573,25 @@ class _MonitoringScreenState extends State<MonitoringScreen>
       width: width,
       child: Card(
         margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0xFFE8EDF4)),
+        ),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Icon(icon, color: color, size: 24),
-              const SizedBox(width: 8),
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: color, size: 23),
+              ),
+              const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -396,16 +599,17 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                     Text(
                       label,
                       style: const TextStyle(
-                        color: Color(0xFF75839A),
-                        fontSize: 11,
+                        color: _muted,
+                        fontSize: 12,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 5),
                     Text(
                       value,
                       style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
+                        color: Color(0xFF18243A),
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
                       ),
                     ),
                   ],
@@ -431,19 +635,20 @@ class _MonitoringScreenState extends State<MonitoringScreen>
     );
 
     // Normalisasi hanya untuk penggambaran.
-    // Label sumbu dan tooltip tetap memakai nilai Wh asli.
+    // Nilai asli tetap digunakan pada tooltip.
     final scale = peak > 0 ? peak : 1.0;
     final firstTime = rows.first.timestamp.toUtc();
     final lastTime = rows.last.timestamp.toUtc();
     final spanMilliseconds = lastTime.difference(firstTime).inMilliseconds;
     final hasTimeRange = spanMilliseconds > 0;
 
+    // Satu garis utuh; posisi horizontal mengikuti waktu pembacaan.
     final spots = [
       for (final row in rows)
         FlSpot(
           hasTimeRange
               ? row.timestamp.toUtc().difference(firstTime).inMilliseconds /
-                    spanMilliseconds
+                  spanMilliseconds
               : 0.5,
           row.energyWh / scale,
         ),
@@ -451,6 +656,10 @@ class _MonitoringScreenState extends State<MonitoringScreen>
 
     return Card(
       margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFE8EDF4)),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -458,16 +667,21 @@ class _MonitoringScreenState extends State<MonitoringScreen>
           children: [
             const Text(
               'Energi per interval pengukuran',
-              style: TextStyle(fontWeight: FontWeight.w700),
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 15,
+                color: Color(0xFF18243A),
+              ),
             ),
             const SizedBox(height: 6),
             const Text(
-              'Energi (Wh), bukan total energi harian.',
-              style: TextStyle(color: Color(0xFF75839A), fontSize: 11),
+              'Menampilkan energi yang dihasilkan pada setiap interval '
+              'pembacaan, bukan total energi harian.',
+              style: TextStyle(color: _muted, fontSize: 12),
             ),
             const SizedBox(height: 18),
             SizedBox(
-              height: 210,
+              height: 220,
               child: LineChart(
                 LineChartData(
                   minX: 0,
@@ -498,8 +712,8 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                             formatMeasurement(value * scale),
                             textAlign: TextAlign.right,
                             style: const TextStyle(
-                              color: Color(0xFF75839A),
-                              fontSize: 9,
+                              color: _muted,
+                              fontSize: 10,
                             ),
                           ),
                         ),
@@ -522,7 +736,10 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                             '${_timeWib(row.timestamp)}\n'
                             '${formatMeasurement(row.energyWh)} Wh\n'
                             'Interval ${row.intervalSeconds} detik',
-                            const TextStyle(color: Colors.white, fontSize: 11),
+                            const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                            ),
                           );
                         }).toList();
                       },
@@ -532,8 +749,8 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                     LineChartBarData(
                       spots: spots,
                       isCurved: false,
-                      color: const Color(0xFF0866FF),
-                      barWidth: 2,
+                      color: _blue,
+                      barWidth: 2.5,
                       dotData: FlDotData(show: rows.length <= 12),
                       belowBarData: BarAreaData(
                         show: true,
@@ -554,7 +771,7 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                           child: Text(
                             _clockWib(firstTime),
                             style: const TextStyle(
-                              color: Color(0xFF75839A),
+                              color: _muted,
                               fontSize: 10,
                             ),
                           ),
@@ -563,12 +780,14 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                           child: Text(
                             _clockWib(
                               firstTime.add(
-                                Duration(milliseconds: spanMilliseconds ~/ 2),
+                                Duration(
+                                  milliseconds: spanMilliseconds ~/ 2,
+                                ),
                               ),
                             ),
                             textAlign: TextAlign.center,
                             style: const TextStyle(
-                              color: Color(0xFF75839A),
+                              color: _muted,
                               fontSize: 10,
                             ),
                           ),
@@ -578,7 +797,7 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                             _clockWib(lastTime),
                             textAlign: TextAlign.right,
                             style: const TextStyle(
-                              color: Color(0xFF75839A),
+                              color: _muted,
                               fontSize: 10,
                             ),
                           ),
@@ -589,7 +808,7 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                       child: Text(
                         _clockWib(firstTime),
                         style: const TextStyle(
-                          color: Color(0xFF75839A),
+                          color: _muted,
                           fontSize: 10,
                         ),
                       ),
@@ -599,7 +818,7 @@ class _MonitoringScreenState extends State<MonitoringScreen>
             const Center(
               child: Text(
                 'Waktu (WIB)',
-                style: TextStyle(color: Color(0xFF75839A), fontSize: 10),
+                style: TextStyle(color: _muted, fontSize: 11),
               ),
             ),
             const SizedBox(height: 12),
@@ -607,21 +826,27 @@ class _MonitoringScreenState extends State<MonitoringScreen>
               hasTimeRange
                   ? '${_timeWib(firstTime)}\nsampai ${_timeWib(lastTime)}'
                   : _timeWib(firstTime),
-              style: const TextStyle(color: Color(0xFF75839A), fontSize: 10),
+              style: const TextStyle(
+                color: _muted,
+                fontSize: 11,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
-              '${rows.length} pembacaan, urutan terlama ke terbaru. '
-              'Sentuh grafik untuk melihat waktu dan nilai asli. '
-              'Jarak mendatar mengikuti selisih waktu pembacaan; '
-              'garis penghubung bukan pembacaan tambahan.',
-              style: const TextStyle(color: Color(0xFF75839A), fontSize: 11),
+              '${rows.length} pembacaan ditampilkan, dari yang terlama '
+              'hingga terbaru. Sentuh grafik untuk melihat waktu dan nilai '
+              'asli. Jarak mendatar mengikuti selisih waktu pembacaan.',
+              style: const TextStyle(
+                color: _muted,
+                fontSize: 11,
+                height: 1.5,
+              ),
             ),
             if (peak == 0) ...[
               const SizedBox(height: 6),
               const Text(
                 'Semua nilai energi interval yang diterima bernilai nol.',
-                style: TextStyle(color: Color(0xFF75839A), fontSize: 11),
+                style: TextStyle(color: _muted, fontSize: 11),
               ),
             ],
           ],
@@ -634,29 +859,35 @@ class _MonitoringScreenState extends State<MonitoringScreen>
     return LayoutBuilder(
       builder: (context, constraints) {
         final textScale = MediaQuery.textScalerOf(context).scale(11) / 11;
-        final rowHeight = (40 * textScale).clamp(40.0, 100.0).toDouble();
-        final headingHeight = (42 * textScale).clamp(42.0, 100.0).toDouble();
+        final rowHeight =
+            (46 * textScale).clamp(46.0, 100.0).toDouble();
+        final headingHeight =
+            (46 * textScale).clamp(46.0, 100.0).toDouble();
 
         return Card(
           margin: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: Color(0xFFE8EDF4)),
+          ),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: ConstrainedBox(
               constraints: BoxConstraints(minWidth: constraints.maxWidth),
               child: DataTable(
-                columnSpacing: 12,
-                horizontalMargin: 10,
+                columnSpacing: 14,
+                horizontalMargin: 12,
                 headingRowHeight: headingHeight,
                 dataRowMinHeight: rowHeight,
                 dataRowMaxHeight: rowHeight,
                 headingTextStyle: const TextStyle(
-                  color: Color(0xFF75839A),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
+                  color: _muted,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
                 ),
                 dataTextStyle: const TextStyle(
-                  color: Color(0xFF18243A),
+                  color: Color(0xFF26354A),
                   fontSize: 11,
                 ),
                 columns: const [
@@ -672,7 +903,9 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                       cells: [
                         DataCell(Text(_timeWib(row.timestamp))),
                         DataCell(
-                          Text(formatMeasurement(row.voltageV, decimals: 2)),
+                          Text(
+                            formatMeasurement(row.voltageV, decimals: 2),
+                          ),
                         ),
                         DataCell(Text(formatMeasurement(row.currentA))),
                         DataCell(Text(formatMeasurement(row.powerW))),
@@ -690,7 +923,10 @@ class _MonitoringScreenState extends State<MonitoringScreen>
 }
 
 class _MonitoringData {
-  const _MonitoringData({required this.dashboard, required this.readings});
+  const _MonitoringData({
+    required this.dashboard,
+    required this.readings,
+  });
 
   final DashboardData? dashboard;
   final List<SensorReading> readings;

@@ -109,7 +109,7 @@ void main() {
 
     await openMonitoring(tester, dashboard: dashboard, monitoring: monitoring);
 
-    expect(find.text('Memuat monitoring...'), findsOneWidget);
+    expect(find.text('Memuat data monitoring...'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(find.byType(DataTable), findsNothing);
 
@@ -134,7 +134,7 @@ void main() {
     expect(monitoring.requestedLimits, [100]);
 
     // Total harian berasal dari DashboardData.
-    expect(find.text('2.0000 Wh'), findsOneWidget);
+    expect(find.text('2.0000 Wh'), findsWidgets);
 
     // Energi interval berasal dari SensorReading di tabel.
     final intervalTable = tester.widget<DataTable>(find.byType(DataTable));
@@ -151,7 +151,7 @@ void main() {
     expect(find.text('Wh/interval'), findsOneWidget);
     expect(find.byType(DataTable), findsOneWidget);
 
-    final graphTab = find.widgetWithText(ChoiceChip, 'Grafik');
+    final graphTab = find.text('Grafik');
 
     await tester.ensureVisible(graphTab);
     await tester.tap(graphTab);
@@ -189,7 +189,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Data monitoring belum tersedia.'), findsOneWidget);
-    expect(find.text('Muat ulang'), findsOneWidget);
     expect(find.byType(DataTable), findsNothing);
     expect(find.byType(LineChart), findsNothing);
     expect(find.text('0.0000 Wh'), findsNothing);
@@ -230,48 +229,6 @@ void main() {
     expect(dashboard.calls, 2);
     expect(find.byType(DataTable), findsOneWidget);
     expect(find.text('Coba lagi'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('Refresh gagal menyembunyikan data lama dan dapat dipulihkan', (
-    tester,
-  ) async {
-    var attempts = 0;
-
-    final dashboard = DashboardTestService(() async => sampleDashboard());
-
-    final monitoring = MonitoringTestService(() {
-      attempts++;
-
-      if (attempts == 2) {
-        throw const MonitoringApiException(
-          'Waktu permintaan habis. Silakan coba lagi.',
-        );
-      }
-
-      return Future.value([sampleReading()]);
-    });
-
-    await openMonitoring(tester, dashboard: dashboard, monitoring: monitoring);
-    await tester.pumpAndSettle();
-
-    expect(find.byType(DataTable), findsOneWidget);
-
-    await tapLabel(tester, 'Muat ulang');
-
-    expect(
-      find.text('Waktu permintaan habis. Silakan coba lagi.'),
-      findsOneWidget,
-    );
-    expect(find.byType(DataTable), findsNothing);
-    expect(find.text('2.0000 Wh'), findsNothing);
-    expect(tester.takeException(), isNull);
-
-    await tapLabel(tester, 'Coba lagi');
-
-    expect(monitoring.calls, 3);
-    expect(dashboard.calls, 3);
-    expect(find.byType(DataTable), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

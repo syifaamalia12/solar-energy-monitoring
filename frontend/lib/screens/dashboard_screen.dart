@@ -106,8 +106,8 @@ class _DashboardScreenState extends State<DashboardScreen>
         offline ? 'device-offline-banner' : 'device-status-unknown',
       ),
       width: double.infinity,
-      margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: offline ? const Color(0xFFFFE9E7) : const Color(0xFFFFF7DD),
         border: Border.all(color: color),
@@ -308,12 +308,12 @@ class _DashboardScreenState extends State<DashboardScreen>
         Card(
           margin: EdgeInsets.zero,
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(14),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(9),
                   decoration: BoxDecoration(
                     color: const Color(0xFFEDF4FF),
                     borderRadius: BorderRadius.circular(10),
@@ -389,7 +389,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         const SizedBox(height: 12),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
@@ -409,13 +409,13 @@ class _DashboardScreenState extends State<DashboardScreen>
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               Row(
                 children: [
                   const Icon(
                     Icons.bolt_rounded,
                     color: Color(0xFFFFD54F),
-                    size: 32,
+                    size: 28,
                   ),
                   const SizedBox(width: 6),
                   Expanded(
@@ -427,7 +427,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                           energy,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 28,
+                            fontSize: 26,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -444,7 +444,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Text(
                 'Tanggal rekap energi (WIB): ${data.summaryDate}',
                 style: const TextStyle(color: Color(0xFFDCEAFF), fontSize: 11),
@@ -580,12 +580,6 @@ class _DashboardScreenState extends State<DashboardScreen>
               : 'Data diambil ulang setiap 60 detik saat Dashboard aktif.',
           style: const TextStyle(color: Color(0xFF75839A), fontSize: 11),
         ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: _reload,
-          icon: const Icon(Icons.refresh),
-          label: const Text('Muat ulang'),
-        ),
       ],
     );
   }
@@ -663,7 +657,7 @@ class _HomePredictionCardState extends State<_HomePredictionCard> {
                 Expanded(
                   child: Text(
                     'Ringkasan Prediksi',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
@@ -763,23 +757,50 @@ class _HomePredictionCardState extends State<_HomePredictionCard> {
                       key: const ValueKey('home-prediction-energy'),
                       style: const TextStyle(
                         color: Color(0xFF0866FF),
-                        fontSize: 24,
+                        fontSize: 26,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 5),
-                    Text(
-                      'Tanggal target: '
-                      '${_targetDate(prediction.predictionDate)}',
+                    Container(
                       key: const ValueKey('home-prediction-target-date'),
-                      style: const TextStyle(fontSize: 12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEDF4FF),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.calendar_today_outlined,
+                            size: 15,
+                            color: Color(0xFF0866FF),
+                          ),
+                          const SizedBox(width: 7),
+                          Flexible(
+                            child: Text(
+                              'Tanggal target: '
+                              '${_targetDate(prediction.predictionDate)}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF24558D),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 8),
                     Text(
                       'Model: ${prediction.modelName}',
                       style: const TextStyle(
                         color: Color(0xFF75839A),
-                        fontSize: 11,
+                        fontSize: 12,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -837,7 +858,7 @@ class _MetricCard extends StatelessWidget {
       child: Card(
         margin: EdgeInsets.zero,
         child: Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -858,7 +879,7 @@ class _MetricCard extends StatelessWidget {
                       label,
                       style: const TextStyle(
                         color: Color(0xFF75839A),
-                        fontSize: 11,
+                        fontSize: 12,
                       ),
                     ),
                     const SizedBox(height: 5),
@@ -866,7 +887,7 @@ class _MetricCard extends StatelessWidget {
                       '$value $unit',
                       style: const TextStyle(
                         color: Color(0xFF18243A),
-                        fontSize: 14,
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
                       ),
                     ),

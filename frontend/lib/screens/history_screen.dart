@@ -1,3 +1,4 @@
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -8,6 +9,12 @@ import '../models/daily_energy.dart';
 import '../services/history_service.dart';
 import '../utils/measurement_format.dart';
 import '../widgets/app_states.dart';
+
+const Color _primaryBlue = Color(0xFF0866FF);
+const Color _lightBlue = Color(0xFFEDF4FF);
+const Color _textDark = Color(0xFF18243A);
+const Color _textMuted = Color(0xFF75839A);
+const Color _pageBackground = Color(0xFFF4F7FD);
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key, this.service});
@@ -42,15 +49,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
       final service = widget.service;
 
       if (service == null) {
-        throw const HistoryApiException('Layanan riwayat belum dikonfigurasi.');
+        throw const HistoryApiException(
+          'Layanan riwayat belum dikonfigurasi.',
+        );
       }
 
       return service.fetchHistory(days: _days);
     });
 
-    // FutureBuilder tetap menerima data/error asli.
     future.ignore();
-
     return future;
   }
 
@@ -71,96 +78,202 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   String _displayDate(String date) {
     final parts = date.split('-');
+
+    if (parts.length != 3) return date;
+
     return '${parts[2]}/${parts[1]}/${parts[0]}';
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE7EDF5)),
+    return Container(
+      color: _pageBackground,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildPeriodSelector(),
+          const SizedBox(height: 16),
+
+          FutureBuilder<List<DailyEnergy>>(
+            future: _future,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const AppLoading(
+                  message: 'Memuat riwayat energi...',
+                );
+              }
+
+              if (snapshot.hasError) {
+                final error = snapshot.error;
+
+                return AppErrorState(
+                  message: error is HistoryApiException
+                      ? error.message
+                      : 'Riwayat energi gagal dimuat. Silakan coba lagi.',
+                  onRetry: _reload,
+                );
+              }
+
+              final rows = snapshot.data ?? const <DailyEnergy>[];
+
+              if (rows.isEmpty) {
+                return _buildEmptyState();
+              }
+
+              return _buildData(context, rows);
+            },
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Periode hari terakhir berdasarkan WIB',
-                style: TextStyle(color: Color(0xFF75839A), fontSize: 12),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  for (final days in const [7, 14, 30])
-                    ChoiceChip(
-                      key: ValueKey('history-period-$days'),
-                      label: Text('$days hari'),
-                      selected: _days == days,
-                      onSelected: (_) => _selectPeriod(days),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        FutureBuilder<List<DailyEnergy>>(
-          future: _future,
-          builder: (context, snapshot) {
-            // Jangan menampilkan periode lama sebagai data periode baru.
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const AppLoading(message: 'Memuat riwayat energi...');
-            }
-
-            if (snapshot.hasError) {
-              final error = snapshot.error;
-
-              return AppErrorState(
-                message: error is HistoryApiException
-                    ? error.message
-                    : 'Riwayat energi gagal dimuat. Silakan coba lagi.',
-                onRetry: _reload,
-              );
-            }
-
-            final rows = snapshot.data ?? const <DailyEnergy>[];
-
-            if (rows.isEmpty) {
-              return Column(
-                children: [
-                  AppEmptyState(
-                    message:
-                        'Riwayat energi belum tersedia '
-                        'untuk $_days hari terakhir.',
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: _reload,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Muat ulang'),
-                  ),
-                ],
-              );
-            }
-
-            return _buildData(context, rows);
-          },
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  Widget _buildData(BuildContext context, List<DailyEnergy> rows) {
-    final textTheme = Theme.of(context).textTheme;
+  Widget _buildPeriodSelector() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE5EBF4)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.025),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Periode Riwayat',
+            style: TextStyle(
+              color: _textDark,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Pilih rentang waktu untuk melihat data energi',
+            style: TextStyle(
+              color: _textMuted,
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 14),
 
-    final total = rows.fold<double>(0, (sum, item) => sum + item.totalEnergyWh);
+          Row(
+            children: [
+              for (final days in const [7, 14, 30])
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      right: days == 30 ? 0 : 8,
+                    ),
+                    child: _PeriodButton(
+                      label: switch (days) {
+                        7 => '7 Hari',
+                        14 => '14 Hari',
+                        _ => '30 Hari',
+                      },
+                      selected: _days == days,
+                      onTap: () => _selectPeriod(days),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Icon(
+                Icons.calendar_month_rounded,
+                size: 17,
+                color: _primaryBlue,
+              ),
+              const SizedBox(width: 7),
+              Text(
+                'Periode $_days hari terakhir berdasarkan WIB',
+                style: const TextStyle(
+                  color: _textMuted,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: 20,
+        vertical: 32,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE5EBF4)),
+      ),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(17),
+            decoration: const BoxDecoration(
+              color: _lightBlue,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.history_rounded,
+              size: 34,
+              color: _primaryBlue,
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            'Belum Ada Riwayat Energi',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: _textDark,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Belum ada pembacaan yang tersedia '
+            'untuk $_days hari terakhir.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 12,
+              color: _textMuted,
+            ),
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: _reload,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('Muat Ulang'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildData(
+    BuildContext context,
+    List<DailyEnergy> rows,
+  ) {
+    final total = rows.fold<double>(
+      0,
+      (sum, item) => sum + item.totalEnergyWh,
+    );
 
     final totalReadings = rows.fold<int>(
       0,
@@ -170,180 +283,482 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Row(
-                  children: [
-                    Icon(
-                      Icons.bar_chart_rounded,
-                      color: Color(0xFF0866FF),
-                      size: 22,
-                    ),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Grafik energi harian',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Energi (Wh)',
-                  style: TextStyle(fontSize: 11, color: Color(0xFF75839A)),
-                ),
-                const SizedBox(height: 12),
-                _EnergyChart(rows: rows),
-                const SizedBox(height: 8),
-                const Text(
-                  'Tanggal (WIB). Sentuh batang untuk melihat nilai. '
-                  'Geser grafik ke samping jika diperlukan.',
-                  style: TextStyle(color: Color(0xFF75839A), fontSize: 11),
-                ),
-              ],
-            ),
-          ),
+        _buildChartCard(rows),
+        const SizedBox(height: 14),
+
+        _buildSummaryCard(
+          total: total,
+          totalReadings: totalReadings,
+          totalDays: rows.length,
         ),
+
         const SizedBox(height: 12),
-        Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Ringkasan Periode',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 12),
-                _SummaryRow(
-                  icon: Icons.bolt_rounded,
-                  color: const Color(0xFFE5A000),
-                  label: 'Total energi tercatat',
-                  value: '${formatMeasurement(total)} Wh',
-                ),
-                const Divider(height: 18),
-                _SummaryRow(
-                  icon: Icons.calendar_month_outlined,
-                  color: const Color(0xFF0866FF),
-                  label: 'Hari dengan data',
-                  value: '${rows.length} hari',
-                ),
-                const Divider(height: 18),
-                _SummaryRow(
-                  icon: Icons.sensors,
-                  color: const Color(0xFF14A75B),
-                  label: 'Jumlah pembacaan',
-                  value: '$totalReadings',
-                ),
-              ],
-            ),
+
+        Text(
+          '${rows.length} hari memiliki pembacaan '
+          'dalam periode $_days hari terakhir.',
+          style: const TextStyle(
+            fontSize: 11,
+            color: _textMuted,
           ),
         ),
-        const SizedBox(height: 10),
-        Text(
-          'Tersedia ${rows.length} hari dengan pembacaan '
-          'dalam $_days hari terakhir.',
-          style: textTheme.bodySmall,
-        ),
-        const SizedBox(height: 6),
+
+        const SizedBox(height: 5),
+
         const Text(
           'Hanya tanggal yang memiliki pembacaan ditampilkan. '
           'Hari tanpa data tidak dianggap sebagai energi nol.',
-          style: TextStyle(fontSize: 11, color: Color(0xFF75839A)),
+          style: TextStyle(
+            fontSize: 11,
+            color: _textMuted,
+          ),
         ),
+
         if (rows.every((item) => item.totalEnergyWh == 0)) ...[
-          const SizedBox(height: 8),
-          const Text(
+          const SizedBox(height: 10),
+          _buildInformationNote(
             'Seluruh energi yang tercatat bernilai 0 Wh. '
-            'Batang berada pada garis dasar grafik.',
+            'Batang grafik berada pada garis dasar.',
           ),
         ],
-        const SizedBox(height: 16),
-        Text(
-          'Daftar energi harian',
-          style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+
+        const SizedBox(height: 20),
+
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Daftar Energi Harian',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: _textDark,
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 5,
+              ),
+              decoration: BoxDecoration(
+                color: _lightBlue,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                '${rows.length} data',
+                style: const TextStyle(
+                  color: _primaryBlue,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
         ),
+
         const SizedBox(height: 10),
-        for (final item in rows)
-          Card(
-            key: ValueKey('history-row-${item.date}'),
-            margin: const EdgeInsets.only(bottom: 8),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEDF4FF),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.calendar_today_outlined,
-                      size: 20,
-                      color: Color(0xFF0866FF),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${_displayDate(item.date)} WIB',
-                          style: textTheme.titleSmall,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${formatMeasurement(item.totalEnergyWh)} Wh',
-                          style: const TextStyle(
-                            color: Color(0xFF0866FF),
-                            fontWeight: FontWeight.w700,
-                            fontSize: 17,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${item.readingCount} pembacaan',
-                          style: textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+
+        for (var index = 0; index < rows.length; index++)
+          _buildHistoryItem(rows[index], index),
+
+        const SizedBox(height: 8),
+
+        _buildInformationNote(
+          'Data ditampilkan dari API. Data pada server '
+          'masih dapat berupa data pengujian.',
+        ),
+
+        const SizedBox(height: 14),
+
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _reload,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('Muat Ulang Riwayat'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: _primaryBlue,
+              side: const BorderSide(color: Color(0xFFCADBFA)),
+              padding: const EdgeInsets.symmetric(vertical: 13),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
               ),
             ),
           ),
-        const SizedBox(height: 6),
-        const Text(
-          'Data dari API. Data pada server masih dapat berupa data pengujian.',
-          style: TextStyle(color: Color(0xFF75839A), fontSize: 11),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: _reload,
-          icon: const Icon(Icons.refresh),
-          label: const Text('Muat ulang'),
         ),
       ],
     );
   }
+
+  Widget _buildChartCard(List<DailyEnergy> rows) {
+    return _SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _iconContainer(
+                Icons.bar_chart_rounded,
+                _lightBlue,
+                _primaryBlue,
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Grafik Produksi Energi',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: _textDark,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Total energi harian dalam Wh',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: _textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          _EnergyChart(rows: rows),
+          const SizedBox(height: 8),
+          const Row(
+            children: [
+              Icon(
+                Icons.touch_app_outlined,
+                size: 14,
+                color: _textMuted,
+              ),
+              SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  'Sentuh batang grafik untuk melihat detail energi.',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: _textMuted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSummaryCard({
+    required double total,
+    required int totalReadings,
+    required int totalDays,
+  }) {
+    return _SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Ringkasan Periode',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: _textDark,
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final compact = constraints.maxWidth < 430;
+
+              if (compact) {
+                return Column(
+                  children: [
+                    _SummaryTile(
+                      icon: Icons.bolt_rounded,
+                      color: const Color(0xFFE5A000),
+                      label: 'Total Energi',
+                      value: '${formatMeasurement(total)} Wh',
+                    ),
+                    const SizedBox(height: 9),
+                    _SummaryTile(
+                      icon: Icons.calendar_month_rounded,
+                      color: _primaryBlue,
+                      label: 'Hari dengan Data',
+                      value: '$totalDays hari',
+                    ),
+                    const SizedBox(height: 9),
+                    _SummaryTile(
+                      icon: Icons.sensors_rounded,
+                      color: const Color(0xFF14A75B),
+                      label: 'Jumlah Pembacaan',
+                      value: '$totalReadings',
+                    ),
+                  ],
+                );
+              }
+
+              return Row(
+                children: [
+                  Expanded(
+                    child: _SummaryTile(
+                      icon: Icons.bolt_rounded,
+                      color: const Color(0xFFE5A000),
+                      label: 'Total Energi',
+                      value: '${formatMeasurement(total)} Wh',
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _SummaryTile(
+                      icon: Icons.calendar_month_rounded,
+                      color: _primaryBlue,
+                      label: 'Hari dengan Data',
+                      value: '$totalDays hari',
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _SummaryTile(
+                      icon: Icons.sensors_rounded,
+                      color: const Color(0xFF14A75B),
+                      label: 'Jumlah Pembacaan',
+                      value: '$totalReadings',
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHistoryItem(DailyEnergy item, int index) {
+    return Container(
+      key: ValueKey('history-row-${item.date}'),
+      margin: const EdgeInsets.only(bottom: 9),
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: const Color(0xFFE7EDF5)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 43,
+            height: 43,
+            decoration: BoxDecoration(
+              color: index.isEven
+                  ? _lightBlue
+                  : const Color(0xFFEAF8F1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              Icons.calendar_today_rounded,
+              color: index.isEven
+                  ? _primaryBlue
+                  : const Color(0xFF14A75B),
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${_displayDate(item.date)} WIB',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: _textDark,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  '${item.readingCount} pembacaan',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: _textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(width: 8),
+
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              const Text(
+                'Energi',
+                style: TextStyle(
+                  fontSize: 10,
+                  color: _textMuted,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${formatMeasurement(item.totalEnergyWh)} Wh',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: _primaryBlue,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInformationNote(String message) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: _lightBlue,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.info_outline_rounded,
+            color: _primaryBlue,
+            size: 17,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: Color(0xFF536B8B),
+                fontSize: 11,
+                height: 1.5,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _iconContainer(
+    IconData icon,
+    Color background,
+    Color foreground,
+  ) {
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(
+        icon,
+        color: foreground,
+        size: 21,
+      ),
+    );
+  }
 }
 
-class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({
+class _PeriodButton extends StatelessWidget {
+  const _PeriodButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? _primaryBlue : const Color(0xFFF7F9FD),
+      borderRadius: BorderRadius.circular(11),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(11),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(
+              color: selected
+                  ? _primaryBlue
+                  : const Color(0xFFE1E8F2),
+            ),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: selected ? Colors.white : _textMuted,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SurfaceCard extends StatelessWidget {
+  const _SurfaceCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: const Color(0xFFE7EDF5)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.025),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+class _SummaryTile extends StatelessWidget {
+  const _SummaryTile({
     required this.icon,
     required this.color,
     required this.label,
@@ -357,35 +772,55 @@ class _SummaryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, color: color, size: 20),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text.rich(
-            TextSpan(
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFE),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFEDF1F7)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              icon,
+              color: color,
+              size: 19,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextSpan(
-                  text: '$label\n',
+                Text(
+                  label,
                   style: const TextStyle(
-                    color: Color(0xFF75839A),
-                    fontSize: 11,
+                    fontSize: 10,
+                    color: _textMuted,
                   ),
                 ),
-                TextSpan(
-                  text: value,
+                const SizedBox(height: 4),
+                Text(
+                  value,
                   style: const TextStyle(
-                    color: Color(0xFF18243A),
-                    fontSize: 15,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
+                    color: _textDark,
                   ),
                 ),
               ],
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -402,7 +837,8 @@ class _EnergyChart extends StatelessWidget {
       (maximum, item) => math.max(maximum, item.totalEnergyWh),
     );
 
-    // Batang dinormalisasi, tetapi label dan tooltip tetap Wh asli.
+    // Skala hanya untuk visualisasi grafik.
+    // Nilai asli tetap digunakan pada tooltip dan ringkasan.
     final scale = peak > 0 ? peak : 1.0;
 
     return LayoutBuilder(
@@ -416,7 +852,7 @@ class _EnergyChart extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           child: SizedBox(
             width: chartWidth,
-            height: 190,
+            height: 215,
             child: BarChart(
               key: const ValueKey('history-chart'),
               BarChartData(
@@ -444,10 +880,13 @@ class _EnergyChart extends StatelessWidget {
                       maxIncluded: false,
                       getTitlesWidget: (value, meta) {
                         return Text(
-                          formatMeasurement(value * scale, decimals: 3),
+                          formatMeasurement(
+                            value * scale,
+                            decimals: 3,
+                          ),
                           style: const TextStyle(
                             fontSize: 10,
-                            color: Color(0xFF75839A),
+                            color: _textMuted,
                           ),
                         );
                       },
@@ -469,13 +908,17 @@ class _EnergyChart extends StatelessWidget {
 
                         final parts = rows[index].date.split('-');
 
+                        if (parts.length != 3) {
+                          return const SizedBox.shrink();
+                        }
+
                         return Padding(
                           padding: const EdgeInsets.only(top: 8),
                           child: Text(
                             '${parts[2]}/${parts[1]}',
                             style: const TextStyle(
-                              fontSize: 11,
-                              color: Color(0xFF75839A),
+                              fontSize: 10,
+                              color: _textMuted,
                             ),
                           ),
                         );
@@ -488,7 +931,12 @@ class _EnergyChart extends StatelessWidget {
                   touchTooltipData: BarTouchTooltipData(
                     fitInsideHorizontally: true,
                     fitInsideVertically: true,
-                    getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                    getTooltipItem: (
+                      group,
+                      groupIndex,
+                      rod,
+                      rodIndex,
+                    ) {
                       final item = rows[group.x];
 
                       return BarTooltipItem(
@@ -497,6 +945,7 @@ class _EnergyChart extends StatelessWidget {
                         const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
+                          fontSize: 12,
                         ),
                       );
                     },
@@ -512,11 +961,14 @@ class _EnergyChart extends StatelessWidget {
                           gradient: const LinearGradient(
                             begin: Alignment.bottomCenter,
                             end: Alignment.topCenter,
-                            colors: [Color(0xFF0866FF), Color(0xFF53A5FF)],
+                            colors: [
+                              Color(0xFF0866FF),
+                              Color(0xFF53A5FF),
+                            ],
                           ),
                           width: 22,
                           borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(5),
+                            top: Radius.circular(6),
                           ),
                         ),
                       ],

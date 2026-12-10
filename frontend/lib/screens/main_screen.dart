@@ -181,19 +181,27 @@ class _MainScreenState extends State<MainScreen> {
   }
 }
 
+
+
 class _SolarHeaderImage extends StatelessWidget {
   const _SolarHeaderImage();
 
   @override
   Widget build(BuildContext context) {
-    return Image.asset(
-      'assets/images/solar_panel.png',
+    return SizedBox(
       width: double.infinity,
       height: 130,
-      fit: BoxFit.cover,
-      alignment: Alignment.center,
-      cacheWidth: 1200,
-      semanticLabel: 'Ilustrasi panel surya',
+      child: Image.asset(
+        'assets/images/solar_panel.png',
+        width: double.infinity,
+        height: 130,
+        fit: BoxFit.cover,
+        alignment: Alignment.center,
+        cacheWidth: 1600,
+        semanticLabel: 'Ilustrasi panel surya',
+      ),
     );
   }
 }
+
+

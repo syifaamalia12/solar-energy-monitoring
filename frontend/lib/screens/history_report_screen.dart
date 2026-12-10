@@ -444,7 +444,12 @@ class _HistoryReportScreenState extends State<HistoryReportScreen> {
                   key: const ValueKey('report-previous-date'),
                   tooltip: 'Periode sebelumnya',
                   onPressed: _canMovePrevious ? () => _moveDate(-1) : null,
-                  icon: const Icon(Icons.chevron_left, size: 22),
+                  constraints: const BoxConstraints(
+                    minWidth: 44,
+                    minHeight: 44,
+                  ),
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(Icons.chevron_left, size: 24),
                 ),
                 Expanded(
                   child: TextButton(
@@ -470,7 +475,12 @@ class _HistoryReportScreenState extends State<HistoryReportScreen> {
                   key: const ValueKey('report-next-date'),
                   tooltip: 'Periode berikutnya',
                   onPressed: _canMoveNext ? () => _moveDate(1) : null,
-                  icon: const Icon(Icons.chevron_right, size: 22),
+                  constraints: const BoxConstraints(
+                    minWidth: 44,
+                    minHeight: 44,
+                  ),
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(Icons.chevron_right, size: 24),
                 ),
               ],
             ),
@@ -512,14 +522,36 @@ class _HistoryReportScreenState extends State<HistoryReportScreen> {
                 if (hasReadings)
                   _ReportChart(buckets: report.buckets)
                 else
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 20),
-                    child: Center(
-                      child: Text(
-                        'Belum ada pembacaan pada periode ini.',
-                        key: ValueKey('report-empty'),
-                        textAlign: TextAlign.center,
-                      ),
+                  Container(
+                    key: const ValueKey('report-empty'),
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 22,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF4F7FC),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.insert_chart_outlined_rounded,
+                          size: 30,
+                          color: Color(0xFF8A9BB2),
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          'Belum ada pembacaan pada periode ini.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Color(0xFF53657D),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 const SizedBox(height: 6),
@@ -623,13 +655,7 @@ class _HistoryReportScreenState extends State<HistoryReportScreen> {
           'Rata-rata berdasarkan sampel, bukan bobot durasi.',
           style: TextStyle(color: Color(0xFF75839A), fontSize: 10),
         ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          key: const ValueKey('report-refresh'),
-          onPressed: _reload,
-          icon: const Icon(Icons.refresh),
-          label: const Text('Muat ulang'),
-        ),
+        const SizedBox(height: 24),
       ],
     );
   }
