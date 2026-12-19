@@ -80,17 +80,16 @@ void main() {
     expect(textAt(tester, 'prediction-energy'), '0.7500 Wh');
     expect(textAt(tester, 'prediction-target-date'), '02/11/2026');
     expect(textAt(tester, 'prediction-model'), 'Linear Regression');
-    expect(
-      textAt(tester, 'prediction-created-at'),
-      '01/11/2026, 01:57:10 WIB',
-    );
+    expect(textAt(tester, 'prediction-created-at'), '01/11/2026, 01:57:10 WIB');
 
-    // Penjelasan layanan AI tetap ditampilkan.
+    // Peringatan bahwa hasil prediksi AI tidak menjamin akurasi 100%.
     expect(
       find.text(
-        'Model dijalankan oleh layanan AI. '
-        'Aplikasi hanya mengambil dan menampilkan '
-        'hasil prediksi dari server.',
+        'Perhatian: Hasil prediksi AI merupakan estimasi '
+        'berdasarkan data historis dan pola produksi energi, '
+        'sehingga tidak menjamin akurasi 100%. Kondisi cuaca, '
+        'intensitas cahaya matahari, dan faktor lainnya dapat '
+        'memengaruhi hasil produksi energi sebenarnya.',
       ),
       findsOneWidget,
     );
@@ -198,5 +197,4 @@ void main() {
     expect(textAt(tester, 'prediction-energy'), '0.7500 Wh');
     expect(find.text('Coba lagi'), findsNothing);
   });
-
 }

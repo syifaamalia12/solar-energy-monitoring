@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -68,9 +67,7 @@ class _PredictionScreenState extends State<PredictionScreen> {
   }
 
   String _formatWib(DateTime timestamp) {
-    final time = timestamp.toUtc().add(
-      const Duration(hours: 7),
-    );
+    final time = timestamp.toUtc().add(const Duration(hours: 7));
 
     String two(int value) => value.toString().padLeft(2, '0');
 
@@ -85,9 +82,7 @@ class _PredictionScreenState extends State<PredictionScreen> {
       future: _future,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const AppLoading(
-            message: 'Memuat prediksi energi...',
-          );
+          return const AppLoading(message: 'Memuat prediksi energi...');
         }
 
         if (snapshot.hasError) {
@@ -122,19 +117,13 @@ class _PredictionScreenState extends State<PredictionScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const AppEmptyState(
-                message: 'Prediksi energi belum tersedia.',
-              ),
+              const AppEmptyState(message: 'Prediksi energi belum tersedia.'),
               const SizedBox(height: 8),
               const Text(
                 'Belum ada hasil prediksi yang tersedia dari backend.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: _muted,
-                  fontSize: 12,
-                ),
+                style: TextStyle(color: _muted, fontSize: 12),
               ),
-
             ],
           ),
         ),
@@ -161,17 +150,12 @@ class _PredictionScreenState extends State<PredictionScreen> {
         const SizedBox(height: 16),
 
         _buildModelCard(Theme.of(context), data),
-
-
       ],
     );
   }
 
   // KARTU UTAMA PREDIKSI ENERGI
-  Widget _buildPredictionCard(
-    BuildContext context,
-    EnergyPrediction data,
-  ) {
+  Widget _buildPredictionCard(BuildContext context, EnergyPrediction data) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final screenWidth = MediaQuery.sizeOf(context).width;
@@ -182,9 +166,7 @@ class _PredictionScreenState extends State<PredictionScreen> {
 
         final imageWidth = compact
             ? constraints.maxWidth * 0.66
-            : (constraints.maxWidth * 0.48)
-                .clamp(300.0, 560.0)
-                .toDouble();
+            : (constraints.maxWidth * 0.48).clamp(300.0, 560.0).toDouble();
 
         return Container(
           width: double.infinity,
@@ -194,11 +176,7 @@ class _PredictionScreenState extends State<PredictionScreen> {
             gradient: const LinearGradient(
               begin: Alignment.centerLeft,
               end: Alignment.centerRight,
-              colors: [
-                Color(0xFF0866FF),
-                Color(0xFF0759C0),
-                Color(0xFF12477E),
-              ],
+              colors: [Color(0xFF0866FF), Color(0xFF0759C0), Color(0xFF12477E)],
               stops: [0.0, 0.58, 1.0],
             ),
             borderRadius: BorderRadius.circular(20),
@@ -234,9 +212,7 @@ class _PredictionScreenState extends State<PredictionScreen> {
                 left: 20,
                 top: 16,
                 bottom: 16,
-                right: compact
-                    ? imageWidth * 0.48
-                    : imageWidth * 0.55,
+                right: compact ? imageWidth * 0.48 : imageWidth * 0.55,
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -331,9 +307,7 @@ class _PredictionScreenState extends State<PredictionScreen> {
                                 const SizedBox(height: 3),
                                 Text(
                                   _formatDate(data.predictionDate),
-                                  key: const ValueKey(
-                                    'prediction-target-date',
-                                  ),
+                                  key: const ValueKey('prediction-target-date'),
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 15,
@@ -357,18 +331,13 @@ class _PredictionScreenState extends State<PredictionScreen> {
   }
 
   // KARTU INFORMASI MODEL AI
-  Widget _buildModelCard(
-    ThemeData theme,
-    EnergyPrediction data,
-  ) {
+  Widget _buildModelCard(ThemeData theme, EnergyPrediction data) {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(
-          color: theme.dividerColor.withValues(alpha: 0.55),
-        ),
+        side: BorderSide(color: theme.dividerColor.withValues(alpha: 0.55)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -405,10 +374,7 @@ class _PredictionScreenState extends State<PredictionScreen> {
 
             const Text(
               'Model prediksi',
-              style: TextStyle(
-                color: _muted,
-                fontSize: 12,
-              ),
+              style: TextStyle(color: _muted, fontSize: 12),
             ),
 
             const SizedBox(height: 5),
@@ -416,10 +382,7 @@ class _PredictionScreenState extends State<PredictionScreen> {
             Text(
               data.modelName,
               key: const ValueKey('prediction-model'),
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              ),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
             ),
 
             const SizedBox(height: 16),
@@ -433,21 +396,14 @@ class _PredictionScreenState extends State<PredictionScreen> {
 
             const Text(
               'Waktu prediksi dibuat',
-              style: TextStyle(
-                color: _muted,
-                fontSize: 12,
-              ),
+              style: TextStyle(color: _muted, fontSize: 12),
             ),
 
             const SizedBox(height: 5),
 
             Row(
               children: [
-                const Icon(
-                  Icons.schedule_rounded,
-                  size: 16,
-                  color: _muted,
-                ),
+                const Icon(Icons.schedule_rounded, size: 16, color: _muted),
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
@@ -468,25 +424,28 @@ class _PredictionScreenState extends State<PredictionScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF0F6FF),
+                color: const Color(0xFFFFF7E6),
                 borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFFD58A)),
               ),
               child: const Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
-                    Icons.info_outline_rounded,
-                    color: _blue,
-                    size: 18,
+                    Icons.warning_amber_rounded,
+                    color: Color(0xFFB7791F),
+                    size: 20,
                   ),
                   SizedBox(width: 9),
                   Expanded(
                     child: Text(
-                      'Model dijalankan oleh layanan AI. '
-                      'Aplikasi hanya mengambil dan menampilkan '
-                      'hasil prediksi dari server.',
+                      'Perhatian: Hasil prediksi AI merupakan estimasi '
+                      'berdasarkan data historis dan pola produksi energi, '
+                      'sehingga tidak menjamin akurasi 100%. Kondisi cuaca, '
+                      'intensitas cahaya matahari, dan faktor lainnya dapat '
+                      'memengaruhi hasil produksi energi sebenarnya.',
                       style: TextStyle(
-                        color: Color(0xFF405B80),
+                        color: Color(0xFF805515),
                         fontSize: 12,
                         height: 1.45,
                       ),
@@ -526,10 +485,7 @@ class _SolarPanelSunPainter extends CustomPainter {
     final stroke = unit * 0.035;
 
     // MATAHARI
-    final sunCenter = Offset(
-      size.width * 0.72,
-      size.height * 0.27,
-    );
+    final sunCenter = Offset(size.width * 0.72, size.height * 0.27);
 
     final sunRadius = unit * 0.16;
 
@@ -550,14 +506,8 @@ class _SolarPanelSunPainter extends CustomPainter {
       final outer = sunRadius + unit * 0.13;
 
       canvas.drawLine(
-        Offset(
-          sunCenter.dx + inner * _cos(i),
-          sunCenter.dy + inner * _sin(i),
-        ),
-        Offset(
-          sunCenter.dx + outer * _cos(i),
-          sunCenter.dy + outer * _sin(i),
-        ),
+        Offset(sunCenter.dx + inner * _cos(i), sunCenter.dy + inner * _sin(i)),
+        Offset(sunCenter.dx + outer * _cos(i), sunCenter.dy + outer * _sin(i)),
         rayPaint,
       );
     }
@@ -570,10 +520,7 @@ class _SolarPanelSunPainter extends CustomPainter {
       ..lineTo(size.width * 0.25, size.height * 0.82)
       ..close();
 
-    canvas.drawPath(
-      panel,
-      Paint()..color = const Color(0xFFDCEAFF),
-    );
+    canvas.drawPath(panel, Paint()..color = const Color(0xFFDCEAFF));
 
     canvas.drawPath(
       panel,
@@ -672,9 +619,7 @@ class _SolarPanelSunPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(
-    covariant _SolarPanelSunPainter oldDelegate,
-  ) {
+  bool shouldRepaint(covariant _SolarPanelSunPainter oldDelegate) {
     return false;
   }
 }

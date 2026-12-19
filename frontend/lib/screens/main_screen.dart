@@ -181,8 +181,6 @@ class _MainScreenState extends State<MainScreen> {
   }
 }
 
-
-
 class _SolarHeaderImage extends StatelessWidget {
   const _SolarHeaderImage();
 
@@ -203,5 +201,3 @@ class _SolarHeaderImage extends StatelessWidget {
     );
   }
 }
-
-

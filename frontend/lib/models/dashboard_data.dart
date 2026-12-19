@@ -9,6 +9,7 @@ class DashboardData {
     required this.readingTimestamp,
     required this.isTestData,
     this.readingCount = 0,
+    this.hasDailySummary = true,
   });
 
   final String deviceId;
@@ -27,6 +28,9 @@ class DashboardData {
 
   final bool isTestData;
   final int readingCount;
+
+  // Menandakan apakah ringkasan energi harian berhasil diperoleh.
+  final bool hasDailySummary;
 
   bool get hasDailyReadings => readingCount > 0;
 }

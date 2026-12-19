@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../config/app_config.dart';
@@ -17,22 +16,15 @@ class SettingsScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // PERANGKAT SAYA
           _section(
             icon: Icons.solar_power_rounded,
             color: primaryColor,
             title: 'Perangkat Saya',
             subtitle: 'Informasi perangkat panel surya',
             children: [
-              _infoRow(
-                'Nama perangkat',
-                'Perangkat Panel Surya',
-              ),
+              _infoRow('Nama perangkat', 'Perangkat Panel Surya'),
               const SizedBox(height: 12),
-              _infoRow(
-                'ID perangkat',
-                AppConfig.deviceId,
-              ),
+              _infoRow('ID perangkat', AppConfig.deviceId),
               const SizedBox(height: 12),
               const Text(
                 'Perangkat ini merupakan prototipe pemantauan '
@@ -48,22 +40,15 @@ class SettingsScreen extends StatelessWidget {
 
           const SizedBox(height: 12),
 
-          // PREFERENSI APLIKASI
           _section(
             icon: Icons.tune_rounded,
             color: const Color(0xFF14A75B),
             title: 'Preferensi Aplikasi',
             subtitle: 'Informasi pengaturan tampilan',
             children: [
-              _infoRow(
-                'Satuan energi',
-                'Wh (Watt-hour)',
-              ),
+              _infoRow('Satuan energi', 'Wh (Watt-hour)'),
               const SizedBox(height: 12),
-              _infoRow(
-                'Zona waktu',
-                'WIB (Waktu Indonesia Barat)',
-              ),
+              _infoRow('Zona waktu', 'WIB (Waktu Indonesia Barat)'),
               const SizedBox(height: 12),
               _infoRow(
                 'Pembaruan data',
@@ -84,7 +69,6 @@ class SettingsScreen extends StatelessWidget {
 
           const SizedBox(height: 12),
 
-          // PUSAT BANTUAN
           _section(
             icon: Icons.help_outline_rounded,
             color: const Color(0xFFE5A000),
@@ -94,30 +78,30 @@ class SettingsScreen extends StatelessWidget {
               _helpItem(
                 'Beranda',
                 'Menampilkan ringkasan pengukuran, '
-                'status perangkat, dan energi harian.',
+                    'status perangkat, dan energi harian.',
               ),
               _helpItem(
                 'Monitoring',
                 'Menampilkan pembacaan sensor, grafik, '
-                'dan tabel pemantauan energi.',
+                    'dan tabel pemantauan energi.',
               ),
               _helpItem(
                 'Prediksi',
                 'Menampilkan hasil prediksi produksi energi '
-                'panel surya yang tersedia.',
+                    'panel surya yang tersedia.',
               ),
               _helpItem(
                 'Riwayat',
                 'Melihat data pengukuran berdasarkan periode '
-                'harian, mingguan, atau bulanan.',
+                    'harian, mingguan, atau bulanan.',
               ),
               _helpItem(
                 'Pengaturan',
                 'Melihat informasi perangkat, preferensi aplikasi, '
-                'dan panduan penggunaan.',
+                    'dan panduan penggunaan.',
               ),
-              SizedBox(height: 12),
-              Text(
+              const SizedBox(height: 12),
+              const Text(
                 'Catatan: tanda -- menunjukkan data belum tersedia '
                 'dan tidak selalu berarti nilainya nol.',
                 style: TextStyle(
@@ -131,7 +115,6 @@ class SettingsScreen extends StatelessWidget {
 
           const SizedBox(height: 12),
 
-          // TENTANG APLIKASI
           _section(
             icon: Icons.info_outline_rounded,
             color: const Color(0xFF3478E5),
@@ -141,11 +124,7 @@ class SettingsScreen extends StatelessWidget {
               Text(
                 'Solar Energy Monitoring merupakan aplikasi '
                 'pemantauan dan prediksi produksi energi panel surya.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: textColor,
-                  height: 1.6,
-                ),
+                style: TextStyle(fontSize: 13, color: textColor, height: 1.6),
               ),
               SizedBox(height: 12),
               Text(
@@ -153,11 +132,7 @@ class SettingsScreen extends StatelessWidget {
                 'pengukuran energi, memantau kondisi perangkat, '
                 'serta mengetahui prediksi produksi energi '
                 'panel surya.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: textColor,
-                  height: 1.6,
-                ),
+                style: TextStyle(fontSize: 13, color: textColor, height: 1.6),
               ),
               SizedBox(height: 12),
               Text(
@@ -177,98 +152,72 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  // KARTU PENGATURAN
-  
-Widget _section({
-  required IconData icon,
-  required Color color,
-  required String title,
-  required String subtitle,
-  required List<Widget> children,
-}) {
-  return Card(
-    margin: EdgeInsets.zero,
-    clipBehavior: Clip.antiAlias,
-    color: Colors.white,
-    elevation: 0,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(18),
-      side: BorderSide(
-        color: const Color(0xFFE5EAF1),
-        width: 1,
+  static Widget _section({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String subtitle,
+    required List<Widget> children,
+  }) {
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      color: Colors.white,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: Color(0xFFE5EAF1), width: 1),
       ),
-    ),
-    child: ExpansionTile(
-      backgroundColor: const Color(0xFFEAF2FF),
-      collapsedBackgroundColor: Colors.white,
-
-      iconColor: const Color(0xFF0866FF),
-      collapsedIconColor: const Color(0xFF75839A),
-
-      textColor: const Color(0xFF0866FF),
-      collapsedTextColor: const Color(0xFF263244),
-
-      leading: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(
-          icon,
-          color: color,
-        ),
-      ),
-
-      title: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-
-      subtitle: Text(
-        subtitle,
-        style: const TextStyle(
-          fontSize: 12,
-          color: Color(0xFF75839A),
-        ),
-      ),
-
-      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
+      child: ExpansionTile(
+        backgroundColor: const Color(0xFFEAF2FF),
+        collapsedBackgroundColor: Colors.white,
+        iconColor: primaryColor,
+        collapsedIconColor: secondaryTextColor,
+        textColor: primaryColor,
+        collapsedTextColor: const Color(0xFF263244),
+        leading: Container(
+          width: 44,
+          height: 44,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: color.withValues(alpha: 0.10),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: children,
-          ),
+          child: Icon(icon, color: color),
         ),
-      ],
-    ),
-  );
-}
+        title: Text(
+          title,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(fontSize: 12, color: secondaryTextColor),
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: children,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-
-  // BARIS INFORMASI
   static Widget _infoRow(String label, String value) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 12,
-            color: secondaryTextColor,
-          ),
+          style: const TextStyle(fontSize: 12, color: secondaryTextColor),
         ),
         const SizedBox(height: 4),
         Text(
@@ -283,7 +232,6 @@ Widget _section({
     );
   }
 
-  // ITEM PANDUAN
   static Widget _helpItem(String title, String description) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),

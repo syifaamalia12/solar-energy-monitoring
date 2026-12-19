@@ -11,7 +11,9 @@ import 'services/monitoring_service.dart';
 import 'services/prediction_service.dart';
 import 'theme/app_theme.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
   runApp(
     MyApp(
       dashboardService: ApiDashboardService(
