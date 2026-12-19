@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -63,15 +62,11 @@ Future<void> openHome(
   required HomePredictionStub prediction,
   bool withNavigation = false,
 }) async {
-  tester.binding.handleAppLifecycleStateChanged(
-    AppLifecycleState.resumed,
-  );
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 
   addTearDown(() async {
     await tester.pumpWidget(const SizedBox.shrink());
-    tester.binding.handleAppLifecycleStateChanged(
-      AppLifecycleState.resumed,
-    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   });
 
   await tester.pumpWidget(
@@ -109,17 +104,12 @@ String keyedText(WidgetTester tester, String key) {
     return widget.data ?? widget.textSpan?.toPlainText() ?? '';
   }
 
-  final textFinder = find.descendant(
-    of: finder,
-    matching: find.byType(Text),
-  );
+  final textFinder = find.descendant(of: finder, matching: find.byType(Text));
 
   if (textFinder.evaluate().isNotEmpty) {
     final textWidget = tester.widget<Text>(textFinder.first);
 
-    return textWidget.data ??
-        textWidget.textSpan?.toPlainText() ??
-        '';
+    return textWidget.data ?? textWidget.textSpan?.toPlainText() ?? '';
   }
 
   final richTextFinder = find.descendant(
@@ -128,10 +118,7 @@ String keyedText(WidgetTester tester, String key) {
   );
 
   if (richTextFinder.evaluate().isNotEmpty) {
-    return tester
-        .widget<RichText>(richTextFinder.first)
-        .text
-        .toPlainText();
+    return tester.widget<RichText>(richTextFinder.first).text.toPlainText();
   }
 
   fail('Tidak ditemukan teks pada widget dengan key: $key');
@@ -156,127 +143,79 @@ Future<void> tapKey(WidgetTester tester, String key) async {
 }
 
 void main() {
-  testWidgets(
-    'Ringkasan menampilkan loading tanpa menutupi monitoring',
-    (tester) async {
-      final pending = Completer<EnergyPrediction?>();
-      final dashboard = HomeDashboardStub();
-      final prediction = HomePredictionStub(() => pending.future);
-
-      await openHome(
-        tester,
-        dashboard: dashboard,
-        prediction: prediction,
-      );
-      await tester.pump();
-
-      expect(
-        find.text('Memuat ringkasan prediksi...'),
-        findsOneWidget,
-      );
-      expect(find.text('5.00 V'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('home-prediction-energy')),
-        findsNothing,
-      );
-
-      pending.complete(null);
-      await tester.pumpAndSettle();
-
-      expect(
-        find.text('Memuat ringkasan prediksi...'),
-        findsNothing,
-      );
-      expect(
-        find.byKey(const ValueKey('home-prediction-empty')),
-        findsOneWidget,
-      );
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets(
-    'Ringkasan menampilkan nilai dan tanggal dari layanan',
-    (tester) async {
-      final dashboard = HomeDashboardStub();
-      final prediction = HomePredictionStub(
-        () async => samplePrediction(),
-      );
-
-      await openHome(
-        tester,
-        dashboard: dashboard,
-        prediction: prediction,
-      );
-      await tester.pumpAndSettle();
-
-      expect(prediction.calls, 1);
-      expect(
-        keyedText(tester, 'home-prediction-energy'),
-        '0.7500 Wh',
-      );
-      expect(
-        keyedText(tester, 'home-prediction-target-date'),
-        'Tanggal target: 05/11/2026',
-      );
-      expect(find.text('Model: Linear Regression'), findsOneWidget);
-      expect(
-        find.text(
-          'Tanggal target mengikuti hasil backend, '
-          'tidak selalu untuk besok.',
-        ),
-        findsOneWidget,
-      );
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets('Prediksi nol tetap ditampilkan sebagai data', (
+  testWidgets('Ringkasan menampilkan loading tanpa menutupi monitoring', (
     tester,
   ) async {
+    final pending = Completer<EnergyPrediction?>();
+    final dashboard = HomeDashboardStub();
+    final prediction = HomePredictionStub(() => pending.future);
+
+    await openHome(tester, dashboard: dashboard, prediction: prediction);
+    await tester.pump();
+
+    expect(find.text('Memuat ringkasan prediksi...'), findsOneWidget);
+    expect(find.text('5.00 V'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-prediction-energy')), findsNothing);
+
+    pending.complete(null);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Memuat ringkasan prediksi...'), findsNothing);
+    expect(find.byKey(const ValueKey('home-prediction-empty')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Ringkasan menampilkan nilai dan tanggal dari layanan', (
+    tester,
+  ) async {
+    final dashboard = HomeDashboardStub();
+    final prediction = HomePredictionStub(() async => samplePrediction());
+
+    await openHome(tester, dashboard: dashboard, prediction: prediction);
+    await tester.pumpAndSettle();
+
+    expect(prediction.calls, 1);
+    expect(keyedText(tester, 'home-prediction-energy'), '0.7500 Wh');
+    expect(
+      keyedText(tester, 'home-prediction-target-date'),
+      'Tanggal target: 05/11/2026',
+    );
+    expect(find.text('Model: Linear Regression'), findsOneWidget);
+    expect(
+      find.text(
+        'Tanggal target mengikuti hasil backend, '
+        'tidak selalu untuk besok.',
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Prediksi nol tetap ditampilkan sebagai data', (tester) async {
     final dashboard = HomeDashboardStub();
     final prediction = HomePredictionStub(
       () async => samplePrediction(energy: 0),
     );
 
-    await openHome(
-      tester,
-      dashboard: dashboard,
-      prediction: prediction,
-    );
+    await openHome(tester, dashboard: dashboard, prediction: prediction);
     await tester.pumpAndSettle();
 
-    expect(
-      keyedText(tester, 'home-prediction-energy'),
-      '0.0000 Wh',
-    );
-    expect(
-      find.byKey(const ValueKey('home-prediction-empty')),
-      findsNothing,
-    );
+    expect(keyedText(tester, 'home-prediction-energy'), '0.0000 Wh');
+    expect(find.byKey(const ValueKey('home-prediction-empty')), findsNothing);
   });
 
-  testWidgets('Prediksi kosong tidak dibuat menjadi nilai nol', (
-    tester,
-  ) async {
+  testWidgets('Prediksi kosong tidak dibuat menjadi nilai nol', (tester) async {
     final dashboard = HomeDashboardStub();
     final prediction = HomePredictionStub(() async => null);
 
-    await openHome(
-      tester,
-      dashboard: dashboard,
-      prediction: prediction,
-    );
+    await openHome(tester, dashboard: dashboard, prediction: prediction);
     await tester.pumpAndSettle();
 
     expect(
       keyedText(tester, 'home-prediction-empty'),
       'Prediksi energi belum tersedia.',
     );
-    expect(
-      find.byKey(const ValueKey('home-prediction-energy')),
-      findsNothing,
-    );
+    expect(find.byKey(const ValueKey('home-prediction-energy')), findsNothing);
     expect(find.text('0.0000 Wh'), findsNothing);
     expect(find.text('5.00 V'), findsOneWidget);
   });
@@ -299,17 +238,10 @@ void main() {
         return Future.value(samplePrediction());
       });
 
-      await openHome(
-        tester,
-        dashboard: dashboard,
-        prediction: prediction,
-      );
+      await openHome(tester, dashboard: dashboard, prediction: prediction);
       await tester.pumpAndSettle();
 
-      expect(
-        find.text('Ringkasan prediksi gagal dimuat.'),
-        findsOneWidget,
-      );
+      expect(find.text('Ringkasan prediksi gagal dimuat.'), findsOneWidget);
       expect(find.text('5.00 V'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
@@ -317,88 +249,54 @@ void main() {
 
       expect(prediction.calls, 2);
       expect(dashboard.calls, 1);
-      expect(
-        keyedText(tester, 'home-prediction-energy'),
-        '0.7500 Wh',
-      );
-      expect(
-        find.text('Ringkasan prediksi gagal dimuat.'),
-        findsNothing,
-      );
+      expect(keyedText(tester, 'home-prediction-energy'), '0.7500 Wh');
+      expect(find.text('Ringkasan prediksi gagal dimuat.'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
 
-  testWidgets(
-    'Beranda tidak menampilkan tombol muat ulang manual',
-    (tester) async {
-      final dashboard = HomeDashboardStub();
-      final prediction = HomePredictionStub(
-        () async => samplePrediction(),
-      );
+  testWidgets('Beranda tidak menampilkan tombol muat ulang manual', (
+    tester,
+  ) async {
+    final dashboard = HomeDashboardStub();
+    final prediction = HomePredictionStub(() async => samplePrediction());
 
-      await openHome(
-        tester,
-        dashboard: dashboard,
-        prediction: prediction,
-      );
-      await tester.pumpAndSettle();
+    await openHome(tester, dashboard: dashboard, prediction: prediction);
+    await tester.pumpAndSettle();
 
-      expect(
-        keyedText(tester, 'home-prediction-energy'),
-        '0.7500 Wh',
-      );
-      expect(
-        find.widgetWithText(OutlinedButton, 'Muat ulang'),
-        findsNothing,
-      );
+    expect(keyedText(tester, 'home-prediction-energy'), '0.7500 Wh');
+    expect(find.widgetWithText(OutlinedButton, 'Muat ulang'), findsNothing);
 
-      expect(dashboard.calls, 1);
-      expect(prediction.calls, 1);
-      expect(tester.takeException(), isNull);
-    },
-  );
+    expect(dashboard.calls, 1);
+    expect(prediction.calls, 1);
+    expect(tester.takeException(), isNull);
+  });
 
-  testWidgets(
-    'Lihat prediksi membuka tab Prediksi dari Beranda',
-    (tester) async {
-      final dashboard = HomeDashboardStub();
-      final prediction = HomePredictionStub(() async => null);
+  testWidgets('Lihat prediksi membuka tab Prediksi dari Beranda', (
+    tester,
+  ) async {
+    final dashboard = HomeDashboardStub();
+    final prediction = HomePredictionStub(() async => null);
 
-      await openHome(
-        tester,
-        dashboard: dashboard,
-        prediction: prediction,
-        withNavigation: true,
-      );
-      await tester.pumpAndSettle();
+    await openHome(
+      tester,
+      dashboard: dashboard,
+      prediction: prediction,
+      withNavigation: true,
+    );
+    await tester.pumpAndSettle();
 
-      expect(
-        find.byKey(const ValueKey('home-prediction-card')),
-        findsOneWidget,
-      );
+    expect(find.byKey(const ValueKey('home-prediction-card')), findsOneWidget);
 
-      await tapKey(tester, 'home-open-prediction');
+    await tapKey(tester, 'home-open-prediction');
 
-      expect(
-        keyedText(tester, 'page-title'),
-        'Prediksi Energi',
-      );
+    expect(keyedText(tester, 'page-title'), 'Prediksi Energi');
 
-      final navigation = tester.widget<NavigationBar>(
-        find.byType(NavigationBar),
-      );
+    final navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
 
-      expect(navigation.selectedIndex, 2);
-      expect(
-        find.byKey(const ValueKey('home-prediction-card')),
-        findsNothing,
-      );
-      expect(
-        find.text('Prediksi energi belum tersedia.'),
-        findsOneWidget,
-      );
-      expect(tester.takeException(), isNull);
-    },
-  );
+    expect(navigation.selectedIndex, 2);
+    expect(find.byKey(const ValueKey('home-prediction-card')), findsNothing);
+    expect(find.text('Prediksi energi belum tersedia.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

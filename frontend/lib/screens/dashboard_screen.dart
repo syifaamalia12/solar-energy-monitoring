@@ -37,6 +37,9 @@ class _DashboardScreenState extends State<DashboardScreen>
   Timer? _timer;
   bool _isFetching = false;
 
+  bool _connectionDialogPending = false;
+  bool _isConnectionDialogShowing = false;
+
   DashboardData? _lastData;
   DeviceConnectionStatus? _connectionStatus;
   bool _statusUnavailable = false;
@@ -83,14 +86,26 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   Future<void> _refreshDeviceStatus() async {
     final service = _service;
+
     if (service is! DeviceStatusService) return;
+
     try {
-      _connectionStatus = await (service as DeviceStatusService)
+      final previousStatus = _connectionStatus;
+
+      final newStatus = await (service as DeviceStatusService)
           .fetchDeviceStatus();
+
+      _connectionStatus = newStatus;
       _statusUnavailable = false;
+
+      final statusChanged =
+          previousStatus != null &&
+          previousStatus.isOnline != newStatus.isOnline;
+
+      if (statusChanged) {
+        _scheduleConnectionDialog(newStatus.isOnline);
+      }
     } catch (_) {
-      // Kegagalan API tidak membuktikan perangkat offline.
-      // Status offline terakhir tetap dipertahankan sampai ada konfirmasi online.
       _statusUnavailable = true;
     }
   }
@@ -171,6 +186,73 @@ class _DashboardScreenState extends State<DashboardScreen>
     setState(() {
       _future = _fetch();
     });
+  }
+
+  void _scheduleConnectionDialog(bool isOnline) {
+    if (_connectionDialogPending || _isConnectionDialogShowing) return;
+
+    _connectionDialogPending = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _connectionDialogPending = false;
+
+      if (!mounted) return;
+
+      _showConnectionDialog(isOnline);
+    });
+  }
+
+  Future<void> _showConnectionDialog(bool isOnline) async {
+    if (!mounted || _isConnectionDialogShowing) return;
+
+    _isConnectionDialogShowing = true;
+
+    try {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) {
+          final color = isOnline
+              ? const Color(0xFF087E58)
+              : const Color(0xFFB42318);
+
+          return AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            icon: Icon(
+              isOnline
+                  ? Icons.check_circle_rounded
+                  : Icons.warning_amber_rounded,
+              color: color,
+              size: 48,
+            ),
+            title: Text(
+              isOnline ? 'Perangkat Kembali Normal' : 'Peringatan Perangkat',
+              textAlign: TextAlign.center,
+            ),
+            content: Text(
+              isOnline
+                  ? 'Pengiriman data panel surya sudah kembali diterima oleh server.'
+                  : 'Pengiriman data panel surya terhenti lebih dari 3 menit. Silakan periksa koneksi dan perangkat IoT.',
+              textAlign: TextAlign.center,
+            ),
+            actionsAlignment: MainAxisAlignment.center,
+            actions: [
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: color),
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                },
+                child: const Text('Mengerti'),
+              ),
+            ],
+          );
+        },
+      );
+    } finally {
+      _isConnectionDialogShowing = false;
+    }
   }
 
   @override
@@ -293,7 +375,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   Widget _buildData(BuildContext context, DashboardData data) {
     final stale = _isStale(data.readingTimestamp);
-    final energy = data.hasDailyReadings
+    final energy = data.hasDailySummary && data.hasDailyReadings
         ? formatMeasurement(data.totalEnergyWh)
         : '--';
 
@@ -445,17 +527,28 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ],
               ),
               const SizedBox(height: 6),
-              Text(
-                'Tanggal rekap energi (WIB): ${data.summaryDate}',
-                style: const TextStyle(color: Color(0xFFDCEAFF), fontSize: 11),
-              ),
-              if (!data.hasDailyReadings) ...[
-                const SizedBox(height: 6),
+              if (data.hasDailySummary) ...[
                 Text(
-                  data.summaryDate == _todayWib()
-                      ? 'Belum ada data energi hari ini.'
-                      : 'Belum ada pembacaan pada tanggal rekap tersebut.',
-                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  'Tanggal rekap energi (WIB): ${data.summaryDate}',
+                  style: const TextStyle(
+                    color: Color(0xFFDCEAFF),
+                    fontSize: 11,
+                  ),
+                ),
+                if (!data.hasDailyReadings) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    data.summaryDate == _todayWib()
+                        ? 'Belum ada data energi hari ini.'
+                        : 'Belum ada pembacaan pada tanggal rekap tersebut.',
+                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                  ),
+                ],
+              ] else ...[
+                const SizedBox(height: 6),
+                const Text(
+                  'Ringkasan energi harian sementara tidak tersedia.',
+                  style: TextStyle(color: Colors.white, fontSize: 12),
                 ),
               ],
             ],
@@ -526,7 +619,6 @@ class _DashboardScreenState extends State<DashboardScreen>
           const SizedBox(height: 12),
           _HomePredictionCard(
             // Setiap siklus pemuatan Dashboard membuat ringkasan baru.
-            key: ObjectKey(_future),
             service: predictionService,
             onOpenPrediction: widget.onOpenPrediction,
           ),
@@ -586,11 +678,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 }
 
 class _HomePredictionCard extends StatefulWidget {
-  const _HomePredictionCard({
-    super.key,
-    required this.service,
-    this.onOpenPrediction,
-  });
+  const _HomePredictionCard({required this.service, this.onOpenPrediction});
 
   final PredictionService service;
   final VoidCallback? onOpenPrediction;

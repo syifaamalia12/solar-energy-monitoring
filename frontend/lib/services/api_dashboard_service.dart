@@ -130,35 +130,18 @@ class ApiDashboardService implements DashboardService, DeviceStatusService {
 
   @override
   Future<DashboardData?> fetchDashboard() async {
+    // Ambil data sensor terbaru terlebih dahulu.
+    // Jika gagal, error tetap diteruskan.
+    final latest = await _get('/api/v1/monitoring/latest', {
+      'device_id': deviceId,
+    });
+
     try {
-      final results = await Future.wait([
-        _get('/api/v1/monitoring/latest', {'device_id': deviceId}),
-        _get('/api/v1/monitoring/daily-summary', {'device_id': deviceId}),
-      ]);
-
-      final latest = results[0];
-      final summary = results[1];
-
-      if (latest['device_id'] != deviceId ||
-          summary['device_id'] != deviceId ||
-          summary['timezone'] != 'Asia/Jakarta') {
-        throw const FormatException('Device or timezone mismatch');
+      if (latest['device_id'] != deviceId || !latest.containsKey('data')) {
+        throw const FormatException('Invalid latest response');
       }
 
-      if (!latest.containsKey('data')) {
-        throw const FormatException('Missing latest data');
-      }
-
-      final daily = _object(summary['data']);
-      final date = _date(daily['date']);
-      final count = daily['reading_count'];
-      final total = _number(daily['total_energy_wh']);
-
-      if (count is! int || count < 0) {
-        throw const FormatException('Invalid reading count');
-      }
-
-      // Latest kosong bukan kegagalan jaringan.
+      // Tidak ada pembacaan sensor.
       if (latest['data'] == null) return null;
 
       final reading = _object(latest['data']);
@@ -176,18 +159,53 @@ class ApiDashboardService implements DashboardService, DeviceStatusService {
         throw const FormatException('Invalid timestamp');
       }
 
+      // Nilai default tidak akan dianggap sebagai ringkasan sah.
+      double totalEnergyWh = 0;
+      String summaryDate = '';
+      int readingCount = 0;
+      bool hasDailySummary = false;
+
+      // Ringkasan harian bersifat terpisah dari data sensor.
+      try {
+        final summary = await _get('/api/v1/monitoring/daily-summary', {
+          'device_id': deviceId,
+        });
+
+        if (summary['device_id'] != deviceId ||
+            summary['timezone'] != 'Asia/Jakarta') {
+          throw const FormatException('Invalid summary response');
+        }
+
+        final daily = _object(summary['data']);
+        final date = _date(daily['date']);
+        final count = daily['reading_count'];
+        final total = _number(daily['total_energy_wh']);
+
+        if (count is! int || count < 0) {
+          throw const FormatException('Invalid reading count');
+        }
+
+        totalEnergyWh = total;
+        summaryDate = date;
+        readingCount = count;
+        hasDailySummary = true;
+      } on DashboardApiException {
+        // Data sensor tetap ditampilkan jika ringkasan gagal.
+      } on FormatException {
+        // Ringkasan dengan format tidak valid tidak digunakan.
+      }
+
       return DashboardData(
         deviceId: deviceId,
         voltageV: _number(reading['voltage_v']),
         currentA: _number(reading['current_a']),
         powerW: _number(reading['power_w']),
-        totalEnergyWh: total,
-        summaryDate: date,
+        totalEnergyWh: totalEnergyWh,
+        summaryDate: summaryDate,
         readingTimestamp: parsedTimestamp,
-        readingCount: count,
-
-        // Berasal dari API; bukan berarti asal sensor sudah diverifikasi.
+        readingCount: readingCount,
         isTestData: false,
+        hasDailySummary: hasDailySummary,
       );
     } on FormatException {
       throw const DashboardApiException(

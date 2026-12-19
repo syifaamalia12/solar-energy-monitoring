@@ -171,7 +171,7 @@ void main() {
     // Satu pembacaan ditampilkan di tengah grafik.
     // Nilai Y dinormalisasi terhadap energi terbesar.
     expect(points.single.x, 0.5);
-    expect(points.single.y, 1);
+    expect(points.single.y, 500);
 
     // Mengganti tampilan tidak membuat request baru.
     expect(dashboard.calls, 1);

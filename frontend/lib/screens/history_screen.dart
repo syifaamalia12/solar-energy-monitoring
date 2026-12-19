@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -49,9 +48,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       final service = widget.service;
 
       if (service == null) {
-        throw const HistoryApiException(
-          'Layanan riwayat belum dikonfigurasi.',
-        );
+        throw const HistoryApiException('Layanan riwayat belum dikonfigurasi.');
       }
 
       return service.fetchHistory(days: _days);
@@ -98,9 +95,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             future: _future,
             builder: (context, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
-                return const AppLoading(
-                  message: 'Memuat riwayat energi...',
-                );
+                return const AppLoading(message: 'Memuat riwayat energi...');
               }
 
               if (snapshot.hasError) {
@@ -157,10 +152,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           const SizedBox(height: 4),
           const Text(
             'Pilih rentang waktu untuk melihat data energi',
-            style: TextStyle(
-              color: _textMuted,
-              fontSize: 12,
-            ),
+            style: TextStyle(color: _textMuted, fontSize: 12),
           ),
           const SizedBox(height: 14),
 
@@ -169,9 +161,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               for (final days in const [7, 14, 30])
                 Expanded(
                   child: Padding(
-                    padding: EdgeInsets.only(
-                      right: days == 30 ? 0 : 8,
-                    ),
+                    padding: EdgeInsets.only(right: days == 30 ? 0 : 8),
                     child: _PeriodButton(
                       label: switch (days) {
                         7 => '7 Hari',
@@ -213,10 +203,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Widget _buildEmptyState() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 20,
-        vertical: 32,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
@@ -250,10 +237,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             'Belum ada pembacaan yang tersedia '
             'untuk $_days hari terakhir.',
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 12,
-              color: _textMuted,
-            ),
+            style: const TextStyle(fontSize: 12, color: _textMuted),
           ),
           const SizedBox(height: 16),
           OutlinedButton.icon(
@@ -266,14 +250,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  Widget _buildData(
-    BuildContext context,
-    List<DailyEnergy> rows,
-  ) {
-    final total = rows.fold<double>(
-      0,
-      (sum, item) => sum + item.totalEnergyWh,
-    );
+  Widget _buildData(BuildContext context, List<DailyEnergy> rows) {
+    final total = rows.fold<double>(0, (sum, item) => sum + item.totalEnergyWh);
 
     final totalReadings = rows.fold<int>(
       0,
@@ -297,10 +275,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         Text(
           '${rows.length} hari memiliki pembacaan '
           'dalam periode $_days hari terakhir.',
-          style: const TextStyle(
-            fontSize: 11,
-            color: _textMuted,
-          ),
+          style: const TextStyle(fontSize: 11, color: _textMuted),
         ),
 
         const SizedBox(height: 5),
@@ -308,10 +283,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         const Text(
           'Hanya tanggal yang memiliki pembacaan ditampilkan. '
           'Hari tanpa data tidak dianggap sebagai energi nol.',
-          style: TextStyle(
-            fontSize: 11,
-            color: _textMuted,
-          ),
+          style: TextStyle(fontSize: 11, color: _textMuted),
         ),
 
         if (rows.every((item) => item.totalEnergyWh == 0)) ...[
@@ -337,10 +309,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ),
             ),
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 5,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
                 color: _lightBlue,
                 borderRadius: BorderRadius.circular(20),
@@ -398,11 +367,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         children: [
           Row(
             children: [
-              _iconContainer(
-                Icons.bar_chart_rounded,
-                _lightBlue,
-                _primaryBlue,
-              ),
+              _iconContainer(Icons.bar_chart_rounded, _lightBlue, _primaryBlue),
               const SizedBox(width: 10),
               const Expanded(
                 child: Column(
@@ -419,10 +384,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     SizedBox(height: 3),
                     Text(
                       'Total energi harian dalam Wh',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: _textMuted,
-                      ),
+                      style: TextStyle(fontSize: 11, color: _textMuted),
                     ),
                   ],
                 ),
@@ -434,19 +396,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
           const SizedBox(height: 8),
           const Row(
             children: [
-              Icon(
-                Icons.touch_app_outlined,
-                size: 14,
-                color: _textMuted,
-              ),
+              Icon(Icons.touch_app_outlined, size: 14, color: _textMuted),
               SizedBox(width: 5),
               Expanded(
                 child: Text(
                   'Sentuh batang grafik untuk melihat detail energi.',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: _textMuted,
-                  ),
+                  style: TextStyle(fontSize: 10, color: _textMuted),
                 ),
               ),
             ],
@@ -566,16 +521,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
             width: 43,
             height: 43,
             decoration: BoxDecoration(
-              color: index.isEven
-                  ? _lightBlue
-                  : const Color(0xFFEAF8F1),
+              color: index.isEven ? _lightBlue : const Color(0xFFEAF8F1),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
               Icons.calendar_today_rounded,
-              color: index.isEven
-                  ? _primaryBlue
-                  : const Color(0xFF14A75B),
+              color: index.isEven ? _primaryBlue : const Color(0xFF14A75B),
               size: 20,
             ),
           ),
@@ -596,10 +547,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 const SizedBox(height: 5),
                 Text(
                   '${item.readingCount} pembacaan',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: _textMuted,
-                  ),
+                  style: const TextStyle(fontSize: 11, color: _textMuted),
                 ),
               ],
             ),
@@ -612,10 +560,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             children: [
               const Text(
                 'Energi',
-                style: TextStyle(
-                  fontSize: 10,
-                  color: _textMuted,
-                ),
+                style: TextStyle(fontSize: 10, color: _textMuted),
               ),
               const SizedBox(height: 4),
               Text(
@@ -644,11 +589,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.info_outline_rounded,
-            color: _primaryBlue,
-            size: 17,
-          ),
+          const Icon(Icons.info_outline_rounded, color: _primaryBlue, size: 17),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -665,11 +606,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  Widget _iconContainer(
-    IconData icon,
-    Color background,
-    Color foreground,
-  ) {
+  Widget _iconContainer(IconData icon, Color background, Color foreground) {
     return Container(
       width: 40,
       height: 40,
@@ -677,11 +614,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         color: background,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Icon(
-        icon,
-        color: foreground,
-        size: 21,
-      ),
+      child: Icon(icon, color: foreground, size: 21),
     );
   }
 }
@@ -710,9 +643,7 @@ class _PeriodButton extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(11),
             border: Border.all(
-              color: selected
-                  ? _primaryBlue
-                  : const Color(0xFFE1E8F2),
+              color: selected ? _primaryBlue : const Color(0xFFE1E8F2),
             ),
           ),
           alignment: Alignment.center,
@@ -789,11 +720,7 @@ class _SummaryTile extends StatelessWidget {
               color: color.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(
-              icon,
-              color: color,
-              size: 19,
-            ),
+            child: Icon(icon, color: color, size: 19),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -802,10 +729,7 @@ class _SummaryTile extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    color: _textMuted,
-                  ),
+                  style: const TextStyle(fontSize: 10, color: _textMuted),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -880,10 +804,7 @@ class _EnergyChart extends StatelessWidget {
                       maxIncluded: false,
                       getTitlesWidget: (value, meta) {
                         return Text(
-                          formatMeasurement(
-                            value * scale,
-                            decimals: 3,
-                          ),
+                          formatMeasurement(value * scale, decimals: 3),
                           style: const TextStyle(
                             fontSize: 10,
                             color: _textMuted,
@@ -931,12 +852,7 @@ class _EnergyChart extends StatelessWidget {
                   touchTooltipData: BarTouchTooltipData(
                     fitInsideHorizontally: true,
                     fitInsideVertically: true,
-                    getTooltipItem: (
-                      group,
-                      groupIndex,
-                      rod,
-                      rodIndex,
-                    ) {
+                    getTooltipItem: (group, groupIndex, rod, rodIndex) {
                       final item = rows[group.x];
 
                       return BarTooltipItem(
@@ -961,10 +877,7 @@ class _EnergyChart extends StatelessWidget {
                           gradient: const LinearGradient(
                             begin: Alignment.bottomCenter,
                             end: Alignment.topCenter,
-                            colors: [
-                              Color(0xFF0866FF),
-                              Color(0xFF53A5FF),
-                            ],
+                            colors: [Color(0xFF0866FF), Color(0xFF53A5FF)],
                           ),
                           width: 22,
                           borderRadius: const BorderRadius.vertical(

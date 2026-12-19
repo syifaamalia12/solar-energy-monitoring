@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:fl_chart/fl_chart.dart';
@@ -55,28 +54,29 @@ class _MonitoringScreenState extends State<MonitoringScreen>
   Future<_MonitoringData> _fetch() {
     _isFetching = true;
 
-    final future = Future<_MonitoringData>.sync(() async {
-      final dashboardService = widget.dashboardService;
-      final service = widget.service;
+    final future =
+        Future<_MonitoringData>.sync(() async {
+          final dashboardService = widget.dashboardService;
+          final service = widget.service;
 
-      if (dashboardService == null || service == null) {
-        throw const MonitoringApiException(
-          'Layanan monitoring belum dikonfigurasi.',
-        );
-      }
+          if (dashboardService == null || service == null) {
+            throw const MonitoringApiException(
+              'Layanan monitoring belum dikonfigurasi.',
+            );
+          }
 
-      final results = await Future.wait<Object?>([
-        dashboardService.fetchDashboard(),
-        service.fetchReadings(limit: 100),
-      ]);
+          final results = await Future.wait<Object?>([
+            dashboardService.fetchDashboard(),
+            service.fetchReadings(limit: 100),
+          ]);
 
-      return _MonitoringData(
-        dashboard: results[0] as DashboardData?,
-        readings: results[1] as List<SensorReading>,
-      );
-    }).whenComplete(() {
-      _isFetching = false;
-    });
+          return _MonitoringData(
+            dashboard: results[0] as DashboardData?,
+            readings: results[1] as List<SensorReading>,
+          );
+        }).whenComplete(() {
+          _isFetching = false;
+        });
 
     future.ignore();
     return future;
@@ -189,9 +189,7 @@ class _MonitoringScreenState extends State<MonitoringScreen>
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
-              return const AppLoading(
-                message: 'Memuat data monitoring...',
-              );
+              return const AppLoading(message: 'Memuat data monitoring...');
             }
 
             if (snapshot.hasError) {
@@ -201,8 +199,8 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                 message: error is MonitoringApiException
                     ? error.message
                     : error is DashboardApiException
-                        ? error.message
-                        : 'Data monitoring gagal dimuat. Silakan coba lagi.',
+                    ? error.message
+                    : 'Data monitoring gagal dimuat. Silakan coba lagi.',
                 onRetry: _reload,
               );
             }
@@ -269,18 +267,12 @@ class _MonitoringScreenState extends State<MonitoringScreen>
         decoration: BoxDecoration(
           color: selected ? const Color(0xFFEAF2FF) : Colors.white,
           borderRadius: BorderRadius.circular(11),
-          border: Border.all(
-            color: selected ? _blue : const Color(0xFFE5EAF1),
-          ),
+          border: Border.all(color: selected ? _blue : const Color(0xFFE5EAF1)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              icon,
-              size: 17,
-              color: selected ? _blue : _muted,
-            ),
+            Icon(icon, size: 17, color: selected ? _blue : _muted),
             const SizedBox(width: 7),
             Text(
               label,
@@ -305,7 +297,8 @@ class _MonitoringScreenState extends State<MonitoringScreen>
     final current = dashboard?.currentA ?? latest?.currentA;
     final power = dashboard?.powerW ?? latest?.powerW;
 
-    final stale = timestamp != null &&
+    final stale =
+        timestamp != null &&
         DateTime.now().toUtc().difference(timestamp.toUtc()) >
             const Duration(minutes: 3);
 
@@ -319,11 +312,11 @@ class _MonitoringScreenState extends State<MonitoringScreen>
         if (!_showGraph) ...[
           LayoutBuilder(
             builder: (context, constraints) {
-              final textScale =
-                  MediaQuery.textScalerOf(context).scale(14) / 14;
+              final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
 
-              final columns =
-                  constraints.maxWidth >= 300 && textScale <= 1.2 ? 2 : 1;
+              final columns = constraints.maxWidth >= 300 && textScale <= 1.2
+                  ? 2
+                  : 1;
 
               final width =
                   (constraints.maxWidth - (columns - 1) * 10) / columns;
@@ -353,9 +346,7 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                   _metric(
                     width,
                     'Daya',
-                    power == null
-                        ? '-- W'
-                        : '${formatMeasurement(power)} W',
+                    power == null ? '-- W' : '${formatMeasurement(power)} W',
                     Icons.flash_on,
                     const Color(0xFFE5A000),
                   ),
@@ -376,10 +367,7 @@ class _MonitoringScreenState extends State<MonitoringScreen>
             const SizedBox(height: 12),
             Text(
               'Tanggal rekap energi (WIB): ${dashboard.summaryDate}',
-              style: const TextStyle(
-                color: _muted,
-                fontSize: 12,
-              ),
+              style: const TextStyle(color: _muted, fontSize: 12),
             ),
             if (!dashboard.hasDailyReadings) ...[
               const SizedBox(height: 4),
@@ -415,10 +403,7 @@ class _MonitoringScreenState extends State<MonitoringScreen>
             _showGraph
                 ? 'Menampilkan hingga 100 pembacaan terakhir, dari yang terbaru.'
                 : 'Menampilkan 5 pembacaan terbaru yang diterima server.',
-            style: const TextStyle(
-              color: _muted,
-              fontSize: 11,
-            ),
+            style: const TextStyle(color: _muted, fontSize: 11),
           ),
         ],
         const SizedBox(height: 12),
@@ -432,11 +417,7 @@ class _MonitoringScreenState extends State<MonitoringScreen>
           child: const Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.info_outline,
-                size: 18,
-                color: _blue,
-              ),
+              Icon(Icons.info_outline, size: 18, color: _blue),
               SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -490,9 +471,7 @@ class _MonitoringScreenState extends State<MonitoringScreen>
               borderRadius: BorderRadius.circular(13),
             ),
             child: Icon(
-              stale
-                  ? Icons.warning_amber_rounded
-                  : Icons.check_circle_outline,
+              stale ? Icons.warning_amber_rounded : Icons.check_circle_outline,
               color: statusColor,
               size: 28,
             ),
@@ -503,9 +482,7 @@ class _MonitoringScreenState extends State<MonitoringScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  stale
-                      ? 'BELUM ADA DATA TERBARU'
-                      : 'DATA TERBARU TERSEDIA',
+                  stale ? 'BELUM ADA DATA TERBARU' : 'DATA TERBARU TERSEDIA',
                   style: TextStyle(
                     color: statusColor,
                     fontSize: 15,
@@ -526,10 +503,7 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                 const SizedBox(height: 10),
                 const Text(
                   'Waktu pembacaan terakhir:',
-                  style: TextStyle(
-                    color: Color(0xFF596B85),
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: Color(0xFF596B85), fontSize: 12),
                 ),
                 const SizedBox(height: 3),
                 Text(
@@ -544,10 +518,10 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                 Text(
                   stale
                       ? 'Angka pengukuran di bawah merupakan data terakhir '
-                          'yang diterima server, bukan kondisi perangkat saat ini. '
-                          'Periksa koneksi internet dan sumber daya perangkat.'
+                            'yang diterima server, bukan kondisi perangkat saat ini. '
+                            'Periksa koneksi internet dan sumber daya perangkat.'
                       : 'Pembacaan terbaru tersedia dari server. Data akan '
-                          'diperbarui secara otomatis selama halaman Monitoring aktif.',
+                            'diperbarui secara otomatis selama halaman Monitoring aktif.',
                   style: const TextStyle(
                     color: Color(0xFF596B85),
                     fontSize: 12,
@@ -598,10 +572,7 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                   children: [
                     Text(
                       label,
-                      style: const TextStyle(
-                        color: _muted,
-                        fontSize: 12,
-                      ),
+                      style: const TextStyle(color: _muted, fontSize: 12),
                     ),
                     const SizedBox(height: 5),
                     Text(
@@ -629,28 +600,37 @@ class _MonitoringScreenState extends State<MonitoringScreen>
       );
     }
 
-    final peak = rows.fold<double>(
-      0,
-      (maximum, row) => row.energyWh > maximum ? row.energyWh : maximum,
+    // Konversi Wh ke mWh hanya untuk penyajian grafik.
+    // Data asli di database dan model SensorReading tidak diubah.
+    final valuesMilliWh = rows
+        .map((row) => row.energyWh * 1000)
+        .toList(growable: false);
+
+    final peak = valuesMilliWh.reduce(
+      (maximum, value) => value > maximum ? value : maximum,
     );
 
-    // Normalisasi hanya untuk penggambaran.
-    // Nilai asli tetap digunakan pada tooltip.
-    final scale = peak > 0 ? peak : 1.0;
+    // Beri ruang di atas nilai tertinggi. Sumbu Y tetap memakai nilai aktual.
+    final maxY = peak > 0 ? peak * 1.15 : 1.0;
+    final yInterval = maxY / 4;
+
     final firstTime = rows.first.timestamp.toUtc();
     final lastTime = rows.last.timestamp.toUtc();
     final spanMilliseconds = lastTime.difference(firstTime).inMilliseconds;
     final hasTimeRange = spanMilliseconds > 0;
 
-    // Satu garis utuh; posisi horizontal mengikuti waktu pembacaan.
+    // Posisi horizontal mengikuti waktu; posisi vertikal memakai energi aktual.
     final spots = [
-      for (final row in rows)
+      for (var index = 0; index < rows.length; index++)
         FlSpot(
           hasTimeRange
-              ? row.timestamp.toUtc().difference(firstTime).inMilliseconds /
-                  spanMilliseconds
+              ? rows[index].timestamp
+                        .toUtc()
+                        .difference(firstTime)
+                        .inMilliseconds /
+                    spanMilliseconds
               : 0.5,
-          row.energyWh / scale,
+          valuesMilliWh[index],
         ),
     ];
 
@@ -676,7 +656,8 @@ class _MonitoringScreenState extends State<MonitoringScreen>
             const SizedBox(height: 6),
             const Text(
               'Menampilkan energi yang dihasilkan pada setiap interval '
-              'pembacaan, bukan total energi harian.',
+              'pembacaan, bukan total energi harian. Nilai grafik ditampilkan '
+              'dalam mWh.',
               style: TextStyle(color: _muted, fontSize: 12),
             ),
             const SizedBox(height: 18),
@@ -687,11 +668,11 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                   minX: 0,
                   maxX: 1,
                   minY: 0,
-                  maxY: 1.2,
+                  maxY: maxY,
                   borderData: FlBorderData(show: false),
-                  gridData: const FlGridData(
+                  gridData: FlGridData(
                     drawVerticalLine: false,
-                    horizontalInterval: 0.25,
+                    horizontalInterval: yInterval,
                   ),
                   titlesData: FlTitlesData(
                     topTitles: const AxisTitles(
@@ -704,17 +685,13 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                       sideTitles: SideTitles(
                         showTitles: true,
                         reservedSize: 70,
-                        interval: 0.25,
-                        maxIncluded: false,
+                        interval: yInterval,
                         getTitlesWidget: (value, meta) => Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: Text(
-                            formatMeasurement(value * scale),
+                            value.toStringAsFixed(3),
                             textAlign: TextAlign.right,
-                            style: const TextStyle(
-                              color: _muted,
-                              fontSize: 10,
-                            ),
+                            style: const TextStyle(color: _muted, fontSize: 10),
                           ),
                         ),
                       ),
@@ -731,15 +708,13 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                       getTooltipItems: (touchedSpots) {
                         return touchedSpots.map((spot) {
                           final row = rows[spot.spotIndex];
+                          final energyMilliWh = row.energyWh * 1000;
 
                           return LineTooltipItem(
                             '${_timeWib(row.timestamp)}\n'
-                            '${formatMeasurement(row.energyWh)} Wh\n'
+                            '${energyMilliWh.toStringAsFixed(3)} mWh\n'
                             'Interval ${row.intervalSeconds} detik',
-                            const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                            ),
+                            const TextStyle(color: Colors.white, fontSize: 11),
                           );
                         }).toList();
                       },
@@ -770,36 +745,25 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                         Expanded(
                           child: Text(
                             _clockWib(firstTime),
-                            style: const TextStyle(
-                              color: _muted,
-                              fontSize: 10,
-                            ),
+                            style: const TextStyle(color: _muted, fontSize: 10),
                           ),
                         ),
                         Expanded(
                           child: Text(
                             _clockWib(
                               firstTime.add(
-                                Duration(
-                                  milliseconds: spanMilliseconds ~/ 2,
-                                ),
+                                Duration(milliseconds: spanMilliseconds ~/ 2),
                               ),
                             ),
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: _muted,
-                              fontSize: 10,
-                            ),
+                            style: const TextStyle(color: _muted, fontSize: 10),
                           ),
                         ),
                         Expanded(
                           child: Text(
                             _clockWib(lastTime),
                             textAlign: TextAlign.right,
-                            style: const TextStyle(
-                              color: _muted,
-                              fontSize: 10,
-                            ),
+                            style: const TextStyle(color: _muted, fontSize: 10),
                           ),
                         ),
                       ],
@@ -807,10 +771,7 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                   : Center(
                       child: Text(
                         _clockWib(firstTime),
-                        style: const TextStyle(
-                          color: _muted,
-                          fontSize: 10,
-                        ),
+                        style: const TextStyle(color: _muted, fontSize: 10),
                       ),
                     ),
             ),
@@ -826,21 +787,15 @@ class _MonitoringScreenState extends State<MonitoringScreen>
               hasTimeRange
                   ? '${_timeWib(firstTime)}\nsampai ${_timeWib(lastTime)}'
                   : _timeWib(firstTime),
-              style: const TextStyle(
-                color: _muted,
-                fontSize: 11,
-              ),
+              style: const TextStyle(color: _muted, fontSize: 11),
             ),
             const SizedBox(height: 8),
             Text(
               '${rows.length} pembacaan ditampilkan, dari yang terlama '
               'hingga terbaru. Sentuh grafik untuk melihat waktu dan nilai '
-              'asli. Jarak mendatar mengikuti selisih waktu pembacaan.',
-              style: const TextStyle(
-                color: _muted,
-                fontSize: 11,
-                height: 1.5,
-              ),
+              'energi dalam mWh. Jarak mendatar mengikuti selisih waktu '
+              'pembacaan.',
+              style: const TextStyle(color: _muted, fontSize: 11, height: 1.5),
             ),
             if (peak == 0) ...[
               const SizedBox(height: 6),
@@ -859,10 +814,8 @@ class _MonitoringScreenState extends State<MonitoringScreen>
     return LayoutBuilder(
       builder: (context, constraints) {
         final textScale = MediaQuery.textScalerOf(context).scale(11) / 11;
-        final rowHeight =
-            (46 * textScale).clamp(46.0, 100.0).toDouble();
-        final headingHeight =
-            (46 * textScale).clamp(46.0, 100.0).toDouble();
+        final rowHeight = (46 * textScale).clamp(46.0, 100.0).toDouble();
+        final headingHeight = (46 * textScale).clamp(46.0, 100.0).toDouble();
 
         return Card(
           margin: EdgeInsets.zero,
@@ -903,9 +856,7 @@ class _MonitoringScreenState extends State<MonitoringScreen>
                       cells: [
                         DataCell(Text(_timeWib(row.timestamp))),
                         DataCell(
-                          Text(
-                            formatMeasurement(row.voltageV, decimals: 2),
-                          ),
+                          Text(formatMeasurement(row.voltageV, decimals: 2)),
                         ),
                         DataCell(Text(formatMeasurement(row.currentA))),
                         DataCell(Text(formatMeasurement(row.powerW))),
@@ -923,10 +874,7 @@ class _MonitoringScreenState extends State<MonitoringScreen>
 }
 
 class _MonitoringData {
-  const _MonitoringData({
-    required this.dashboard,
-    required this.readings,
-  });
+  const _MonitoringData({required this.dashboard, required this.readings});
 
   final DashboardData? dashboard;
   final List<SensorReading> readings;
