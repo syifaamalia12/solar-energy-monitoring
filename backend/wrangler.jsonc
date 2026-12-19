@@ -5,6 +5,7 @@
   "account_id": "df51b7c1cdca9f76e21ea5347688de3b",
   "main": "src/index.js",
   "compatibility_date": "2026-10-23",
+  "triggers": { "crons": [] },
   "d1_databases": [
     {
       "binding": "DB",
